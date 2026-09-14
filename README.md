@@ -1,5 +1,6 @@
 # FRF-statistics
 
+[![DOI](https://zenodo.org/badge/1174309993.svg)](https://doi.org/10.5281/zenodo.22747031)
 > **Executive Summary**
 > `FRF-statistics` is a general-purpose MATLAB library designed for the non-parametric statistical evaluation of functional data, particularly focusing on Frequency Response Functions (FRFs). It facilitates the robust transformation of MIMO system FRFs into Pseudo-Impulse Response (PIR) Supervectors, enabling direct and rigorous comparison of dynamic behaviors across different operating conditions. By leveraging this framework, researchers can successfully overcome the multiple comparisons problem in multivariate dynamic evaluations to conduct advanced distance-based statistical tests on complex control systems.
 

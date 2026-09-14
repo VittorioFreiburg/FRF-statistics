@@ -5,4 +5,5 @@ authors:
     given-names: "Vittorio"
 title: "FRF-statistics: A MATLAB Library for Non-Parametric Statistical Evaluation of FRFs"
 version: 1.0.0
+doi: "10.5281/zenodo.22747031"
 url: "https://github.com/VittorioFreiburg/FRF-statistics"
