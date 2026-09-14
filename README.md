@@ -1,8 +1,15 @@
-# Statistical Analysis of Frequency Response Functions (FRF) - MATLAB Library
+# FRF-statistics
 
-DOI:  10.5281/zenodo.18888166
+> **Executive Summary**
+> `FRF-statistics` is a general-purpose MATLAB library designed for the non-parametric statistical evaluation of functional data, particularly focusing on Frequency Response Functions (FRFs). It facilitates the robust transformation of MIMO system FRFs into Pseudo-Impulse Response (PIR) Supervectors, enabling direct and rigorous comparison of dynamic behaviors across different operating conditions. By leveraging this framework, researchers can successfully overcome the multiple comparisons problem in multivariate dynamic evaluations to conduct advanced distance-based statistical tests on complex control systems.
 
+## Core Capabilities
+- **FRF-to-PIR Transformation:** Robust mathematical conversion of Frequency Response Functions into Pseudo-Impulse Response (PIR) Supervectors for time-domain statistical analysis.
+- **Distance Matrix Computation:** Calculation of Euclidean distance matrices and other relevant metrics to quantify structural dissimilarities between system states.
+- **Non-Parametric Statistical Testing:** Full algorithmic support for distance-based non-parametric tests, including PERMANOVA and PERMDISP, to evaluate multivariate variance and group dispersion.
+- **MIMO System Scalability:** An architecture specifically designed for handling Multi-Input Multi-Output dynamic evaluations without inflating Type I error rates.
 
+---
 ## Overview
 This repository contains a comprehensive MATLAB library for the statistical analysis of Frequency Response Functions (FRFs). Performing statistics directly on complex numbers in the frequency domain is mathematically cumbersome and often non-intuitive. 
 
@@ -86,3 +93,6 @@ MIMO & PERMANOVA: Lippi, V., Johard, L., & Landucci, G. (2026). MIMO and Multi-G
 
 License
 GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007
+---
+## Related Concepts & Keywords
+Functional Data Analysis, Closed-Loop System Identification, MATLAB FRF, Pseudo-Impulse Response, Non-Parametric Statistics, PERMANOVA, PERMDISP, Multiple Comparisons Problem, MIMO Dynamics.
