@@ -32,9 +32,6 @@ N=size(FRFs,1); %number of FRFs
     sx=std(yt);
 
 
-STAT=zeros(1,B*N);
-
-
 STAT = zeros(N, B);
 
 for b = 1:B
@@ -45,6 +42,7 @@ for b = 1:B
     % 2. Calculate Bootstrap statistics (specifying dimension 1 for safety)
     xb = mean(yb, 1);
     sb = std(yb, 0, 1);
+    sb(sb == 0) = 1; % Safety against zero variance in bootstrap sample
     
     % 3. VECTORIZED DEVIATION CALCULATION
     % MATLAB automatically expands xb and sb to match the dimensions of yt.
@@ -58,10 +56,20 @@ STAT = STAT(:)';
 
 %% Histogram
 
-STAT=sort(STAT);
+STAT = STAT(isfinite(STAT));
+if isempty(STAT)
+    error('FRF_PredictionBand:NonFiniteStatistic', ...
+        'All bootstrap statistics are non-finite.');
+end
+STAT = sort(STAT);
 %H=histogram(STAT,1000,'Normalization','cdf','Edgecolor','none')
-[chist, values] = histcounts(STAT,1000,'Normalization','cdf'); 
-Cp=values(find(chist>alpha,1,'first'));
+[chist, values] = histcounts(STAT, 1000, 'Normalization', 'cdf');
+n_stat = numel(STAT);
+pos_q = 1 + (n_stat - 1) * alpha;
+lo_q = max(1, min(n_stat, floor(pos_q)));
+hi_q = max(1, min(n_stat, ceil(pos_q)));
+frac_q = pos_q - floor(pos_q);
+Cp = STAT(lo_q) * (1 - frac_q) + STAT(hi_q) * frac_q;
 
 avg=xm;
 sigma=sx;

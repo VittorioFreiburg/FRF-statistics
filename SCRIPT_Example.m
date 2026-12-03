@@ -37,7 +37,7 @@ plot(f1, abs(SET), 'Color', [0.5 0.5 0.5]); hold on;
 % Plot test samples in color
 plot(f1, abs(FRF_test), 'LineWidth', 1.5);
 xlim([0.05 2.2]);
-ylabel('Gain (°/°)');
+ylabel('Gain (Â°/Â°)');
 title('EC FRFs (Body sway)');
 
 % Apply custom colors for the test sets
@@ -111,8 +111,8 @@ print(gcf, 'HistogramPrediction', '-dpdf', '-r0');
 figure(3);
 set(gcf, 'Name', 'Time Domain Prediction Band');
 
-UPPER = band(1,:);
-LOWER = band(2,:);
+LOWER = band(1,:);
+UPPER = band(2,:);
 
 % Plot signals (grey)
 plot(t, yt, 'Color', [0.8 0.8 0.8]); hold on;
@@ -136,7 +136,7 @@ colororder([0 1 1; 1 0.5 0.5; 1 0 1]); % Custom colors for test samples
 % Clean up the plot
 legend({'Mean $x_i(t)$', '$\hat{x}(t)$', 'Upper $95\%$', 'Lower $95\%$'}, 'Interpreter', 'latex', 'Location', 'best');
 xlabel('Time (s)');
-ylabel('Pseudo Impulse Response (°)');
+ylabel('Pseudo Impulse Response (Â°)');
 title('95% Prediction Band in Time Domain');
 
 % Save Figure

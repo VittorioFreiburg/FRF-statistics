@@ -145,7 +145,7 @@ Bs = 50;      % Inner bootstrap iterations for standard deviation
 % 2. Create an artificial "stitched" time vector for the supervector plot
 dt = t_single(2) - t_single(1); % Time step
 % Shift the second channel so it starts right after the first one ends
-t_super = [t_single, t_single + t_single(end) + dt];
+t_super = [t_single(:)', t_single(:)' + t_single(end) + dt];
 
 figure(); set(gcf, 'Name', 'Pairwise Comparisons', 'Position', [100 100 800 600]);
 
@@ -158,8 +158,8 @@ yline(0, 'r--', 'LineWidth', 1.5); % The ZERO line
 % Find the split point between Channel 1 and Channel 2 for visualization
 midpoint = t_super(end) / 2;
 xline(midpoint, 'k:', 'LineWidth', 2);
-text(midpoint/2, max(band_1v2(1,:))*0.8, 'Body Sway', 'HorizontalAlignment', 'center', 'FontSize', 12);
-text(midpoint + midpoint/2, max(band_1v2(1,:))*0.8, 'Muscle EMG', 'HorizontalAlignment', 'center', 'FontSize', 12);
+text(midpoint/2, max(band_1v2(2,:))*0.8, 'Body Sway', 'HorizontalAlignment', 'center', 'FontSize', 12);
+text(midpoint + midpoint/2, max(band_1v2(2,:))*0.8, 'Muscle EMG', 'HorizontalAlignment', 'center', 'FontSize', 12);
 
 title('Group 1 (Healthy) vs Group 2 (Pathological)');
 ylabel('Difference (Units)');

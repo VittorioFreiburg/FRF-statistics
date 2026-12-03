@@ -81,19 +81,30 @@ for b = 1:B
 
     % 3. Calculate inner standard deviation
     sb = std(mean_ybb1 - mean_ybb2, 0, 1);
+    sb(sb == 0) = 1; % Safety against zero variance in bootstrap sample
 
     % 4. Calculate studentized max deviation
     STAT(b) = max(abs(xm - xb) ./ sb);
 end
 
 %% Histogram
+STAT = STAT(isfinite(STAT));
+if isempty(STAT)
+    error('FRF_ConfidenceBandDifference:NonFiniteStatistic', ...
+        'All bootstrap statistics are non-finite.');
+end
 STAT = sort(STAT);
 [chist, values] = histcounts(STAT, 1000, 'Normalization', 'cdf');
-Cc = values(find(chist > alpha, 1, 'first'));
+n_stat = numel(STAT);
+pos_q = 1 + (n_stat - 1) * alpha;
+lo_q = max(1, min(n_stat, floor(pos_q)));
+hi_q = max(1, min(n_stat, ceil(pos_q)));
+frac_q = pos_q - floor(pos_q);
+Cc = STAT(lo_q) * (1 - frac_q) + STAT(hi_q) * frac_q;
 
 avg = xm;
 sigma = sx;
 
-band = [avg - Cp*sigma; avg + Cp*sigma]; % Row 1: Lower bound, Row 2: Upper bound
+band = [avg - Cc*sigma; avg + Cc*sigma]; % Row 1: Lower bound, Row 2: Upper bound
 
 end

@@ -44,17 +44,37 @@ function [p_value, F_obs, R2, perm_F] = FRF_permanova(FRFs, groups, phi, sample_
     df_A = G - 1;
     df_W = N - G;
     
-    % 4. Calculate Total Sum of Squares (SS_T)
-    grand_centroid = mean(S, 1);
-    SS_T = sum(sum((S - grand_centroid).^2));
-    
+    % 4. Calculate Total Sum of Squares (SS_T) & Within-Group SS helper (SS_W)
+    use_distance_matrix = (L > N) && (N <= 2000);
+    if use_distance_matrix
+        sq_norms = sum(S .^ 2, 2);
+        D_sq = max(0, sq_norms + sq_norms' - 2 * (S * S'));
+        D_sq = 0.5 * (D_sq + D_sq');
+        D_sq(1:(N + 1):end) = 0;
+        SS_T = sum(D_sq(:)) / (2 * N);
+    else
+        grand_centroid = mean(S, 1);
+        SS_T = sum(sum((S - grand_centroid).^2));
+    end
+
     % 5. Helper Function: Within-Group SS (SS_W)
     function ssw = calc_SSW(labels)
         ssw = 0;
-        for g = 1:G
-            group_samples = S(labels == g, :);
-            group_centroid = mean(group_samples, 1);
-            ssw = ssw + sum(sum((group_samples - group_centroid).^2));
+        if use_distance_matrix
+            for g = 1:G
+                idx = (labels == g);
+                n_g = sum(idx);
+                if n_g > 1
+                    d_g = D_sq(idx, idx);
+                    ssw = ssw + sum(d_g(:)) / (2 * n_g);
+                end
+            end
+        else
+            for g = 1:G
+                group_samples = S(labels == g, :);
+                group_centroid = mean(group_samples, 1);
+                ssw = ssw + sum(sum((group_samples - group_centroid).^2));
+            end
         end
     end
     

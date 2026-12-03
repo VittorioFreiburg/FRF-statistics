@@ -55,6 +55,7 @@ for b = 1:B
     % 2. Calculate Bootstrap statistics
     xb = mean(yb, 1);
     sb = std(yb, 0, 1);
+    sb(sb == 0) = 1; % Safety against zero variance in bootstrap sample
     
     % 3. Calculate maximum deviation of the means
     STAT(b) = max(abs(xm - xb) ./ sb);
@@ -63,15 +64,25 @@ end
 
 %% Histogram
 
-STAT=sort(STAT);
+STAT = STAT(isfinite(STAT));
+if isempty(STAT)
+    error('FRF_ConfidenceBand:NonFiniteStatistic', ...
+        'All bootstrap statistics are non-finite.');
+end
+STAT = sort(STAT);
 %H=histogram(STAT,1000,'Normalization','cdf','Edgecolor','none')
-[chist, values] = histcounts(STAT,1000,'Normalization','cdf'); 
-Cc=values(find(chist>alpha,1,'first'));
+[chist, values] = histcounts(STAT, 1000, 'Normalization', 'cdf');
+n_stat = numel(STAT);
+pos_q = 1 + (n_stat - 1) * alpha;
+lo_q = max(1, min(n_stat, floor(pos_q)));
+hi_q = max(1, min(n_stat, ceil(pos_q)));
+frac_q = pos_q - floor(pos_q);
+Cc = STAT(lo_q) * (1 - frac_q) + STAT(hi_q) * frac_q;
 
 avg=xm;
 sigma=sx;
 
-band = [avg - Cp*sigma; avg + Cp*sigma]; % Row 1: Lower bound, Row 2: Upper bound
+band = [avg - Cc*sigma; avg + Cc*sigma]; % Row 1: Lower bound, Row 2: Upper bound
 
 end
 

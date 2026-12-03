@@ -1,4 +1,4 @@
-tic
+﻿tic
 % Test Prediction
 f1=[0.0500    0.1500    0.3000    0.4000    0.5500    0.7000    0.9000    1.1000    1.3500    1.7500    2.2000];
 load('SET1.mat');
@@ -9,7 +9,7 @@ sf=22;
 SET=SET1;
 SET(leout,:)=[];
 X=SET1(leout,:);
-[xt,t]=pseudopulse(X,f1,sf);
+[xt,t]=FRF_pseudoimpulse(X,f1,sf);
 
 %% Bootstrap
 [avg,sigma,band,Cp,chist,values,alpha] = FRF_MinimalPredictionBand(X,SET,f1,1/22,1000);
@@ -22,7 +22,7 @@ ns=441;
 yt=zeros(ntrials,ns);
 
 for i=1:ntrials %for the plot
-    [x,t]=pseudopulse(SET(i,:),f1,sf);
+    [x,t]=FRF_pseudoimpulse(SET(i,:),f1,sf);
     yt(i,:)=x;
 end
 
@@ -49,8 +49,8 @@ print(gcf,'HistogramPredictionMinimal','-dpdf','-r0')
 
 
 
-UPPER=band(1,:);
-LOWER=band(2,:);
+LOWER=band(1,:);
+UPPER=band(2,:);
 res=zeros(1,length(UPPER));
 res(UPPER<0)=UPPER(UPPER<0);
 res(LOWER>0)=LOWER(LOWER>0);
@@ -81,7 +81,7 @@ legend({'$\hat{x}(t)$',[num2str(alpha*100,4),'%'],'test','$x_i(t)$'},'interprete
 
 
 xlabel('time (s)');
-ylabel('PIR (�)');
+ylabel('PIR (°)');
 
 title('Minimal Prediction Band Including the Sample')
 
