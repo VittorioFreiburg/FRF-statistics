@@ -1,4 +1,4 @@
-﻿tic
+tic
 % Test Prediction
 f1=[0.0500    0.1500    0.3000    0.4000    0.5500    0.7000    0.9000    1.1000    1.3500    1.7500    2.2000];
 load('SET1.mat');
@@ -17,13 +17,13 @@ X=SET1(leout,:);
 
 %% plots
 ntrials=size(SET,1);
-ns=441;
+ns=length(t);
 
 yt=zeros(ntrials,ns);
 
 for i=1:ntrials %for the plot
     [x,t]=FRF_pseudoimpulse(SET(i,:),f1,sf);
-    yt(i,:)=x;
+    yt(i,:)=x.';
 end
 
 
@@ -34,7 +34,7 @@ plot(values(1:end-1),chist)
 
 
 xlabel('$C_c$','interpreter','latex')
-ylabel('$\max \left( \left| \hat{x}_b - \hat{x}) \right| / \hat{\sigma_b} \right)$','interpreter','latex','Fontsize',11)
+ylabel('$\max \left( \left| \hat{x}_b - \hat{x} \right| / \hat{\sigma_b} \right)$','interpreter','latex','Fontsize',11)
 
 hold on;
 yline(alpha,'Linewidth',1.5,'Linestyle','-.','Color',[1 0 0],'Label',['\alpha^* = ',num2str(alpha*100,4),'%'],'Fontsize',10)

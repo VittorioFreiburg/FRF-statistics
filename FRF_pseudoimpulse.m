@@ -1,8 +1,21 @@
 function [x,t] = FRF_pseudoimpulse(y,F,sf)
-% FRF_PSEUDOIMPULSE Reconstructs time-domain signal from FRF components
-% y  : Complex FRF values
-% F  : Vector of frequencies (Hz)
-% sf : Sampling frequency (Hz)
+% FRF_PSEUDOIMPULSE Reconstructs a time-domain Pseudo Impulse Response (PIR) from FRF components.
+%
+%   [x, t] = FRF_pseudoimpulse(y, F, sf) reconstructs the real time-domain
+%   signal x(t) = sum_i (real(y(i))*cos(2*pi*F(i)*t) - imag(y(i))*sin(2*pi*F(i)*t))
+%   over one fundamental period 1/bf determined from the frequency grid F.
+%   Automatically uses an exact O(N_fft log N_fft) symmetric IFFT fast path
+%   when the frequency grid aligns with an integer-period FFT grid, and falls
+%   back to direct trigonometric summation otherwise.
+%
+%   INPUTS:
+%       y  : Complex FRF values (vector of length n).
+%       F  : Vector of evaluated frequencies (in Hz).
+%       sf : Sampling frequency (Hz), i.e., 1 / sample_time.
+%
+%   OUTPUTS:
+%       x  : Reconstructed time-domain PIR (L x 1 column vector).
+%       t  : Corresponding time vector in seconds (L x 1 column vector).
 
 % Define tolerance for floating-point GCD calculation
 F_pos = F(F > 0);
@@ -27,7 +40,7 @@ end
 
 % Define the time vector based on the period (1/bf) and sampling rate (1/sf)
 step = 1/sf;
-t = 0:step:(1/bf);
+t = (0:step:(1/bf)).';
 
 n = length(F);
 
@@ -77,9 +90,9 @@ if use_ifft
 
     x_period = N_fft * ifft(X_sym, N_fft, 'symmetric');
     if length(t) == N_fft + 1
-        x = [x_period(:).', x_period(1)];
+        x = [x_period(:); x_period(1)];
     else
-        x = x_period(:).';
+        x = x_period(:);
     end
 else
     x = zeros(size(t)); % Pre-allocate x for speed

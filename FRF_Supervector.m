@@ -62,11 +62,11 @@ for m = 1:M
     t_cell{m} = t_m;
 
     PIR_m = zeros(N, T_m);
-    PIR_m(1, :) = x1;
+    PIR_m(1, :) = x1.';
 
     for i = 2:N
         [x, ~] = FRF_pseudoimpulse(FRF_m(i, :), phi_cell{m}, sf_m);
-        PIR_m(i, :) = x;
+        PIR_m(i, :) = x.';
     end
 
     % Just store the raw physical PIRs!

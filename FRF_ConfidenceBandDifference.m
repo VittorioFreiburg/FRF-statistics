@@ -10,9 +10,12 @@ function [avg,sigma,band,Cc,chist,values] = FRF_ConfidenceBandDifference(FRF1,FR
 %
 %   INPUTS:
 %       FRF1        : Complex frequency response data for Group 1 (N1 x F).
+%                     Also supports 3D MIMO matrices (N1 x F x M) and 1 x M cell arrays.
 %       FRF2        : Complex frequency response data for Group 2 (N2 x F).
+%                     Also supports 3D MIMO matrices (N2 x F x M) and 1 x M cell arrays.
 %                     Note: N1 must equal N2.
-%       phi         : Vector of evaluated frequencies (in Hz).
+%       phi         : Vector of evaluated frequencies (in Hz). Can be a cell array
+%                     for heterogeneous MIMO data.
 %       sample_time : Time step resolution (dt) for internal PIR conversion.
 %       alpha       : The desired statistical significance level (e.g., 0.95).
 %       B           : The number of outer bootstrap repetitions used to calculate 
@@ -28,13 +31,22 @@ function [avg,sigma,band,Cc,chist,values] = FRF_ConfidenceBandDifference(FRF1,FR
 %                     - Row 2: The Upper Bound (Ceiling)
 %       Cc          : The threshold constant obtained by the bootstrap.
 %       chist       : The cumulative histogram of the bootstrap statistics.
-%       values      : The corresponding boundary values for the histogram.
+%       values      : The bin-edge threshold values corresponding to 'chist'
+%                     (not raw PIR trajectories).
 %
 %   NOTES:
 %       Ensure your data does not contain unwanted 0 Hz DC offsets before processing.
 
-N1 = size(FRF1, 1);
-N2 = size(FRF2, 1);
+if iscell(FRF1)
+    N1 = size(FRF1{1}, 1);
+else
+    N1 = size(FRF1, 1);
+end
+if iscell(FRF2)
+    N2 = size(FRF2{1}, 1);
+else
+    N2 = size(FRF2, 1);
+end
 
 % --- INPUT VALIDATION ---
 if N1 ~= N2

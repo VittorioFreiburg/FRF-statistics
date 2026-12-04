@@ -8,8 +8,11 @@ function [avg,sigma,band,Cp,chist,values,alpha] = FRF_MinimalPredictionBand(X,FR
 %
 %   INPUTS:
 %       X           : The single complex FRF test sample to be evaluated (1 x F).
+%                     Also supports MIMO 3D arrays (1 x F x M) or 1 x M cell arrays.
 %       FRFs        : The baseline/historical complex FRF data (N x F).
-%       phi         : Vector of evaluated frequencies (in Hz).
+%                     Also supports MIMO 3D arrays (N x F x M) or 1 x M cell arrays.
+%       phi         : Vector of evaluated frequencies (in Hz). Can be a cell array
+%                     for heterogeneous MIMO data.
 %       sample_time : Time step resolution (dt) for internal PIR conversion.
 %       B           : Number of bootstrap iterations.
 %
@@ -19,17 +22,20 @@ function [avg,sigma,band,Cp,chist,values,alpha] = FRF_MinimalPredictionBand(X,FR
 %       band        : A 2-row matrix containing the boundaries of the band 
 %                     (Row 1: Lower bound, Row 2: Upper bound) scaled precisely to X.
 %       Cp          : The minimal threshold constant required to include X.
-%       chist       : The cumulative histogram for the values returned in 'values'.
-%       values      : The threshold values corresponding to the histogram.
-%       alpha       : The empirical probability level associated with encompassing X. 
-%                     (e.g., an alpha of 0.99 means X is highly abnormal).
+%       chist       : The cumulative histogram of the bootstrap statistics.
+%       values      : The bin-edge threshold values corresponding to 'chist'
+%                     (not raw PIR trajectories).
+%       alpha       : The exact empirical CDF probability level associated with
+%                     encompassing X, computed as mean(STAT <= Cp) (e.g., an alpha
+%                     of 0.99 means X is highly abnormal). 'chist' and 'values'
+%                     are retained for plotting and backward compatibility.
 
     % --- UNIVERSAL DATA INGESTION ---
     % xt will be 1 x L (where L is time steps * channels)
     [xt, ~] = FRF_Supervector(X, phi, sample_time);
     
     % yt will be N x L
-    [yt, t] = FRF_Supervector(FRFs, phi, sample_time);
+    [yt, ~] = FRF_Supervector(FRFs, phi, sample_time);
 
     N = size(yt, 1);
 
@@ -59,24 +65,32 @@ function [avg,sigma,band,Cp,chist,values,alpha] = FRF_MinimalPredictionBand(X,FR
     end
 
     %% --- HISTOGRAM & THRESHOLD ---
-    % Flatten and sort the statistic
-    STAT = sort(STAT(:)');
-    [chist, values] = histcounts(STAT, 1000, 'Normalization', 'cdf'); 
+    % Flatten, filter non-finite values, and sort the statistic
+    STAT = STAT(:)';
+    STAT = STAT(isfinite(STAT));
+    if isempty(STAT)
+        error('FRF_MinimalPredictionBand:NonFiniteStatistic', ...
+            'All bootstrap statistics are non-finite.');
+    end
+    STAT = sort(STAT);
+    [chist, values] = histcounts(STAT, 1000, 'Normalization', 'cdf');
 
     % Find the minimal Cp required to encompass the specific test sample X
     Cp = max(abs(xt - xm) ./ sx_safe);
 
-    % Find the corresponding empirical alpha level
-    alpha = chist(find(values > Cp, 1, 'first'));
-    
-    % Edge case: if the test sample is so extreme it exceeds all bootstrap values
-    if isempty(alpha)
-        alpha = 1; 
-    end
+    % Compute exact empirical CDF level (robust to heavy-tailed bootstrap outliers)
+    alpha = mean(STAT <= Cp);
 
     avg = xm;
     sigma = sx;
 
+    % Use true sigma where positive or where test matches constant baseline;
+    % fall back to 1 (matching sx_safe) only where baseline variance is zero
+    % and xt differs from xm, so band always encompasses xt without inflating
+    % zero-variance points where xt == xm.
+    sx_band = sx;
+    sx_band(sx == 0 & xt ~= xm) = 1;
+
     % The band automatically scales to physical units (SISO) or raw concatenated units (MIMO)
-    band = [avg - Cp*sigma; avg + Cp*sigma]; % Row 1: Lower bound, Row 2: Upper bound
+    band = [avg - Cp*sx_band; avg + Cp*sx_band]; % Row 1: Lower bound, Row 2: Upper bound
 end

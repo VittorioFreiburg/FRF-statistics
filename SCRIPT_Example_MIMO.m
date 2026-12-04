@@ -191,7 +191,7 @@ ylabel('Difference (Units)');
 %% 4. Global Multi-Group Comparison (PERMANOVA)
 % If we had 10 groups, doing pairwise tests for all of them would inflate our
 % risk of a false positive (finding a difference by pure random luck).
-% PERMANOVA solves this by doing ONE global test first[cite: 83].
+% PERMANOVA solves this by doing ONE global test first.
 disp('4. Running Global PERMANOVA across all 3 groups...');
 
 % Combine all data into one giant dataset (45 subjects x 11 frequencies x 2 channels)
@@ -203,7 +203,7 @@ group_labels = [ones(N,1); 2*ones(N,1); 3*ones(N,1)];
 
 % Run PERMANOVA with 999 permutations
 % (PERMANOVA uses Euclidean distance, so the supervectors are automatically
-% Z-score standardized internally so Body Sway doesn't drown out the Muscle EMG [cite: 84, 87]).
+% Z-score standardized internally so Body Sway doesn't drown out the Muscle EMG).
 B_perm = 999;
 [p_value, F_obs, R2] = FRF_permanova(FRF_ALL, group_labels, f1, sample_time, B_perm);
 

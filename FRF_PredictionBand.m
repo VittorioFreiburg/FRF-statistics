@@ -9,7 +9,9 @@ function [avg,sigma,band,Cp,chist,values] = FRF_PredictionBand(FRFs,phi,sample_t
 %
 %   INPUTS:
 %       FRFs        : Complex frequency response baseline data (N x F).
-%       phi         : Vector of evaluated frequencies (in Hz).
+%                     Also supports 3D MIMO matrices (N x F x M) and 1 x M cell arrays.
+%       phi         : Vector of evaluated frequencies (in Hz). Can be a cell array
+%                     for heterogeneous MIMO data.
 %       sample_time : Time step resolution (dt) for internal PIR conversion.
 %       alpha       : The desired probability level for the band (e.g., 0.95 
 %                     means a 95% chance the next single sample falls inside).
@@ -23,13 +25,14 @@ function [avg,sigma,band,Cp,chist,values] = FRF_PredictionBand(FRFs,phi,sample_t
 %                     - Row 2: The Upper Bound (Ceiling)
 %       Cp          : The threshold constant obtained by the bootstrap.
 %       chist       : The cumulative histogram of the bootstrap statistics.
-%       values      : The corresponding boundary values for the histogram.
+%       values      : The bin-edge threshold values corresponding to 'chist'
+%                     (not raw PIR trajectories).
 
-N=size(FRFs,1); %number of FRFs
-[yt, t] = FRF_Supervector(FRFs, phi, sample_time);
+[yt, ~] = FRF_Supervector(FRFs, phi, sample_time);
+N = size(yt, 1); % number of FRFs
 
-    xm=mean(yt);
-    sx=std(yt);
+xm = mean(yt, 1);
+sx = std(yt, 0, 1);
 
 
 STAT = zeros(N, B);

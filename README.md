@@ -32,10 +32,12 @@ This library relies entirely on standard MATLAB functions and requires no extern
 ```matlab
 addpath('C:\Path\To\Your\Download\FRF_Statistics_Library');
 savepath; % Optional: saves the path for future sessions
-Quick Start
+```
+
+## Quick Start
 Here is a minimal working example to generate mock FRF data and calculate a 95% confidence band:
 
-Matlab
+```matlab
 % 1. Setup mock frequency vector and parameters
 sf = 100;                 % Sampling frequency (Hz)
 sample_time = 1/sf;       % Sample time
@@ -58,22 +60,22 @@ FRF_Plotbands(time, avg, band, [0 0.4 0.7]);
 title('95% Confidence Band for Average PIR');
 xlabel('Time (s)');
 ylabel('Amplitude');
-Example Scripts
+```
+
+## Example Scripts
 To help you get started with real analysis pipelines, this repository includes three detailed example scripts:
 
-SCRIPT_Example.m: Demonstrates standard confidence bands and unpaired tests for significant differences between two independent groups (e.g., Healthy vs. Patients).
+- `SCRIPT_Example.m`: Demonstrates frequency-domain Bode visualization, bootstrap prediction band computation (`FRF_PredictionBand`) on `SET1.mat`, and time-domain evaluation of test samples (`FRF_All.mat`).
+- `SCRIPT_Example_MIMO.m`: Expands the workflow to multidimensional MIMO arrays, pairwise unpaired group comparisons (`FRF_ConfidenceBandDifference`), and global PERMANOVA (`FRF_permanova`).
+- `SCRIPT_MinBandExample.m`: Focuses on evaluating a single test sample against a baseline, calculating minimal encompassing prediction bands (`FRF_MinimalPredictionBand`) and exact empirical probabilities (`FRF_pdf`).
 
-SCRIPT_Example_MIMO.m: Expands the workflow to multidimensional MIMO arrays and executes a PERMANOVA test.
-
-SCRIPT_MinBandExample.m: Focuses on evaluating a single test sample against a baseline, calculating encompassing bands and exact probabilities.
-
-Documentation
+## Documentation
 A comprehensive Reference Manual (PDF) is included in this repository. It provides a didactic, step-by-step explanation of every function, its parameters, and the underlying statistical theory.
 
-How to Cite
+## How to Cite
 If you use this library in your research, please cite the manual/software repository directly:
 
-Snippet di codice
+```bibtex
 @techreport{lippi2026frfmanual,
   title       = {Statistical Analysis of Frequency Response Functions: A MATLAB Library Reference Manual},
   author      = {Lippi, Vittorio},
@@ -84,6 +86,7 @@ Snippet di codice
   doi         = {10.5281/zenodo.18888167},
   url         = {https://doi.org/10.5281/zenodo.18888167}
 }
+```
 Depending on the specific methodologies utilized from this library, please also consider citing the primary research papers where these algorithms were introduced:
 
 Bootstrapping & PIR Transformation: Lippi, V. (2025). Bootstrap Prediction and Confidence Bands for Frequency Response Functions in Posturography. Experimental Techniques.

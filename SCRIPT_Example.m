@@ -81,7 +81,7 @@ yt = zeros(ntrials, ns);
 
 for i = 1:ntrials 
     [x, ~] = FRF_pseudoimpulse(SET(i,:), f1, sf);
-    yt(i,:) = x;
+    yt(i,:) = x.';
 end
 
 
@@ -128,7 +128,7 @@ ntrials_test = size(FRF_test, 1);
 yx = zeros(ntrials_test, ns);
 for i = 1:ntrials_test
     [x, ~] = FRF_pseudoimpulse(FRF_test(i,:), f1, sf);
-    yx(i,:) = x;
+    yx(i,:) = x.';
 end
 plot(t, yx, 'LineWidth', 1.5);
 colororder([0 1 1; 1 0.5 0.5; 1 0 1]); % Custom colors for test samples

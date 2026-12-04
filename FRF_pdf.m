@@ -9,8 +9,11 @@ function [cdf,pdf,sigma_cdf,sigma_pdf] = FRF_pdf(varargin)
 %
 %   INPUTS:
 %       X           : The single complex FRF test sample (1 x F).
+%                     Also supports MIMO 3D arrays (1 x F x M) or 1 x M cell arrays.
 %       FRFs        : The baseline complex FRF data (N x F).
-%       phi         : Vector of evaluated frequencies (in Hz).
+%                     Also supports MIMO 3D arrays (N x F x M) or 1 x M cell arrays.
+%       phi         : Vector of evaluated frequencies (in Hz). Can be a cell array
+%                     for heterogeneous MIMO data.
 %       sample_time : Time step resolution (dt).
 %       B           : Number of bootstrap iterations.
 %       metric      : (Optional) Defines the distance measure between X and the 

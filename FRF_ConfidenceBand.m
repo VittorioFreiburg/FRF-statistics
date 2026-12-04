@@ -9,8 +9,10 @@ function [avg,sigma,band,Cc,chist,values] = FRF_ConfidenceBand(FRFs,phi,sample_t
 %
 %   INPUTS:
 %       FRFs        : Complex frequency response data (N samples x F frequencies).
-%                     Fully supports 3D matrices for MIMO arrays.
-%       phi         : Vector of evaluated frequencies (in Hz).
+%                     Fully supports 3D matrices (N x F x M) and 1 x M cell arrays
+%                     for MIMO systems.
+%       phi         : Vector of evaluated frequencies (in Hz). Can be a cell array
+%                     for heterogeneous MIMO data.
 %       sample_time : Time step resolution (dt) for the internal PIR conversion.
 %       alpha       : The desired statistical significance level (e.g., 0.95 
 %                     for a 95% confidence band).
@@ -25,7 +27,8 @@ function [avg,sigma,band,Cc,chist,values] = FRF_ConfidenceBand(FRFs,phi,sample_t
 %                     - Row 2: The Upper Bound (Ceiling)
 %       Cc          : The threshold multiplier constant derived from the bootstrap.
 %       chist       : The cumulative histogram of the bootstrap statistics.
-%       values      : The corresponding boundary values for the histogram.
+%       values      : The bin-edge threshold values corresponding to 'chist'
+%                     (not raw PIR trajectories).
 %
 %   EXAMPLE:
 %       % Compute a 95% confidence band using 1000 bootstraps
@@ -36,12 +39,11 @@ function [avg,sigma,band,Cc,chist,values] = FRF_ConfidenceBand(FRFs,phi,sample_t
 %       into the time domain prior to computing the statistics. Ensure your 
 %       data does not contain unwanted 0 Hz DC offsets.
 
-N=size(FRFs,1); %number of FRFs
+[yt, ~] = FRF_Supervector(FRFs, phi, sample_time);
+N = size(yt, 1); % number of FRFs
 
-[yt, t] = FRF_Supervector(FRFs, phi, sample_time);
-
-    xm=mean(yt);
-    sx=std(yt);
+xm = mean(yt, 1);
+sx = std(yt, 0, 1);
 
 
 % Pre-allocate
