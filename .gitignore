@@ -1,2 +1,17 @@
 
 /ICINCO2026_SCRIPT_TENNESEE_TEST.m
+
+# LaTeX & editor build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.tcp
+*.tiw
+*.tps
+*.bak
+*.fls
+*.fdb_latexmk
+*.synctex.gz

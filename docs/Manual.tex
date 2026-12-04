@@ -1,0 +1,602 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{microtype} % Added for better text justification and layout
+
+% Set global rules for all code blocks
+\lstset{
+    breaklines=true,               % Forces long lines of code to wrap
+    breakatwhitespace=false,       % Allows breaking even if there are no spaces
+    columns=fullflexible,          % Prevents awkward character spacing
+    keepspaces=true
+}
+
+\title{Statistical Analysis of Frequency Response Functions: \\ A MATLAB Library Reference Manual}
+\author{Vittorio Lippi}
+\date{Version 1.1.0 --- December 4, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This technical report documents a comprehensive MATLAB library designed for the statistical analysis of Frequency Response Functions (FRFs).
+The library relies on transforming complex frequency-domain data into time-domain Pseudo Impulse Responses (PIRs) to facilitate robust statistical evaluation.
+By leveraging non-parametric bootstrapping techniques and Permutational Multivariate Analysis of Variance (PERMANOVA), the tool-set allows researchers to construct confidence and prediction bands, compare group differences, and evaluate individual samples against a baseline without assuming a strict normal distribution of the data.
+This manual provides a didactic explanation of each function, bridging the gap between advanced mathematical programming and practical engineering application.
+
+The full source code, along with the data-sets used in the example scripts, is open-source and freely available at \url{https://github.com/VittorioFreiburg/FRF-statistics}.
+\end{abstract}
+
+
+\vspace{1.5cm} % Adds some breathing room
+
+\begin{center}
+    \textbf{\large How to Cite This Manual}
+\end{center}
+
+% A styled box that is easy for readers to copy and paste from
+\begin{lstlisting}[language=TeX, backgroundcolor=\color{blue!5}, frame=single, rulecolor=\color{blue!30}, basicstyle=\ttfamily\small]
+@techreport{lippi2026frfmanual,
+  title       = {Statistical Analysis of Frequency Response Functions: A MATLAB Library Reference Manual},
+  author      = {Lippi, Vittorio},
+  year        = {2026},
+  month       = {December},
+  type        = {Technical Report},
+  institution = {Calejo},
+  doi         = {10.5281/zenodo.18888166},
+  url         = {https://doi.org/10.5281/zenodo.18888166},
+  note        = {GitHub Repository: \url{https://github.com/VittorioFreiburg/FRF-statistics}}
+}
+\end{lstlisting}
+
+\noindent\small\textit{Software Archive:} The \texttt{FRF-statistics} MATLAB library is also archived on Zenodo under Concept DOI \href{https://doi.org/10.5281/zenodo.22747031}{\texttt{10.5281/zenodo.22747031}} (see \texttt{CITATION.cff} in the repository root).
+\normalsize
+
+\vspace{1cm}
+% --- END OF INSERT ---
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+Frequency Response Functions (FRFs) are essential in engineering and applied sciences for understanding how systems respond to vibrational, acoustic, or external inputs across different frequencies.
+However, performing statistics directly on complex numbers in the frequency domain is mathematically cumbersome and often non-intuitive.
+\begin{table}[ht!]
+    \centering
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{5.5cm}|>{\raggedright\arraybackslash}p{1.3cm}|>{\raggedright\arraybackslash}p{3.4cm}|}
+        \hline
+        \textbf{Question} & \textbf{Test} & \textbf{Source} & \textbf{Inspiration} \\
+        \hline
+        What is the expected average behavior of this system, and how much uncertainty surrounds it?
+& Bootstrap Confidence Band \newline (\texttt{FRF\_\allowbreak ConfidenceBand}) & \cite{Lippi2025} & The case in which a subject is tested under different conditions is widely represented in literature, e.g.: eyes open vs eyes closed \cite{asslander2014sensory,asslander2015visual,10.3389/fnhum.2021.615200} \\
+        \hline
+        What is the expected range of values for a single future measurement of this system?
+& Bootstrap Prediction Band \newline (\texttt{FRF\_\allowbreak PredictionBand}) & \cite{Lippi2025} & Evaluating ``human likeness'' of humanoid behavior \cite{lippi2020human,robovis21}, or in general making a diagnosis \\
+        \hline
+        Are these two independent groups of FRFs significantly different from each other?
+& Unpaired Bootstrap Test for Group Differences \newline (\texttt{FRF\_\allowbreak ConfidenceBandDifference}) & \cite{10.3389/fnsys.2025.1466809,lippi2025unpaired} & Typically patients vs control \cite{lippi2020body} \\
+        \hline
+        How abnormal is this specific tested sample compared to the baseline population?
+& Minimal Encompassing Prediction Band \newline (\texttt{FRF\_\allowbreak MinimalPredictionBand}) & \cite{Lippi2025, 10.1007/978-3-031-97950-7_16} & It is a usual and legitimate question. \\
+        \hline
+        Does the variance between multiple groups of MIMO FRFs exceed the variance within the groups?
+& Permutational Multivariate Analysis of Variance \newline (\texttt{FRF\_\allowbreak permanova}) & \cite{MIMO2026} & In \cite{lippi2023modeling}, for example, two clinical conditions were compared with the healthy control group; a multiple group comparison could have been useful \\
+        \hline
+        What is the probability of observing this specific FRF sample given historical data?
+& Empirical Probability Density Function Estimation \newline (\texttt{FRF\_\allowbreak pdf}) & \cite{10.1007/978-3-031-97950-7_16} & Useful for classification \\
+        \hline
+    \end{tabular}
+    \caption{Overview of scientific questions and their corresponding statistical tests within the library.
+The ``source'' column references the methodology's formal introduction. The ``inspiration'' column reports legacy papers featuring data-sets that inspired the creation of these functions;
+these papers were written before this library was available and without its use.}
+    \label{tab:overview}
+\end{table}
+
+
+This library \cite{lippi2024frf} solves that problem by first converting FRFs into time-domain signals called Pseudo Impulse Responses (PIRs) \cite{Lippi2025}.
+Once the data is in the time domain, the library uses a statistical technique called \textbf{bootstrapping}.
+Instead of assuming the data follows a perfect bell curve (a normal distribution), bootstrapping estimates variability by repeatedly drawing random samples from your existing empirical data.
+This allows for the creation of highly accurate confidence bands, prediction bands, and statistical tests even for complex, multi-input multi-output (MIMO) systems \cite{MIMO2026}.
+To assist researchers in selecting the appropriate statistical tool for their specific experimental design, Table \ref{tab:overview} provides a quick reference guide mapping common scientific questions to their corresponding functions.
+Note that the ``inspiration'' column in this table reports legacy papers that utilize data-sets highly suitable for such tests;
+these specific studies inspired the conceptualization and implementation of the respective functions, but it is important to clarify that they were written before this library was available and were conducted without it.
+A big inspiration for the present library comes from \cite{lenhoff1999bootstrap}.
+The use of PIRs allows to apply the functional statistics described in \cite{lenhoff1999bootstrap} (confidence and prediction bands) on data that are originally provided as complex domain FRFs so this library can be seen as an adaptation of \cite{lenhoff1999bootstrap} to complex functions.
+A ``holistic'' study of FRFs through their Fourier transform is here regarded as more substantial and less arbitrary than  using a specifically defined scalar function or applying multivariate methods such as Hotelling's T2 on the separate components of the FRF.
+\section{Installation and Quick Start}
+
+\subsection{Installation}
+This library relies entirely on standard MATLAB functions and requires no external toolboxes.
+To install it, simply download the repository from \href{https://github.com/VittorioFreiburg/FRF-statistics}{GitHub} and add its unzipped folder to your MATLAB path:
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+% Add the downloaded folder to your MATLAB path
+addpath('C:\Path\To\Your\Download\FRF_Statistics_Library');
+savepath; % Optional: saves the path for future sessions
+\end{lstlisting}
+
+\subsection{Quick Start Example}
+To see the library in action, let's generate some mock FRF data and compute a 95\% confidence band.
+In a real scenario, this data would come from your experimental sensors (like force plates or accelerometers).
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+% 1. Setup mock frequency vector and parameters
+sf = 100;                 % Sampling frequency (Hz)
+sample_time = 1/sf;       % Sample time (s)
+phi = 0.5:0.5:10;         % Frequencies from 0.5 to 10 Hz
+N_samples = 15;           % Number of subjects/trials
+
+% 2. Generate mock complex FRF data (N_samples x Length of phi)
+% (Adding random noise to simulate experimental variation)
+mock_FRFs = complex(rand(N_samples, length(phi)) + 1, ...
+                    rand(N_samples, length(phi)) - 0.5);
+% 3. Calculate the 95% Confidence Band (alpha = 0.95, 1000 bootstraps)
+alpha = 0.95;
+B = 1000;
+[avg, sigma, band, Cc] = FRF_ConfidenceBand(mock_FRFs, phi, ...
+                                            sample_time, alpha, B);
+% 4. Generate a time vector for plotting
+[~, time] = FRF_Supervector(mock_FRFs(1,:), phi, sample_time);
+% 5. Plot the results using the included visual helper
+figure;
+FRF_Plotbands(time, avg, band, [0 0.4 0.7]); % Blueish color
+title('95% Confidence Band for Average PIR');
+xlabel('Time (s)');
+ylabel('Amplitude');
+\end{lstlisting}
+
+This minimal script takes raw frequency-domain numbers, handles the automatic time-domain transformation, runs 1000 statistical permutations, and plots the boundaries of where the true average of your system lies.
+\section{Data Representation and Tensor Dimensions}
+To effectively utilize the statistical tools in this library, it is crucial to understand how Frequency Response Functions (FRFs) are structured within the MATLAB environment before being passed to the functions.
+The library handles data as complex-valued arrays, and the dimensionality depends on whether you are analyzing a Single-Input Single-Output (SISO) or Multi-Input Multi-Output (MIMO) system.
+\subsection{SISO: Single-Input Single-Output}
+For a standard SISO experiment, a single FRF is represented as a \textbf{row vector} of complex numbers.
+Each column element corresponds to a specific frequency point defined in the frequency vector $\phi$.
+When analyzing a group of subjects or trials, these individual row vectors are stacked vertically to form a 2D matrix.
+\vspace{0.5cm}
+\begin{center}
+\begin{tikzpicture}
+    % Draw the matrix with increased width
+    \draw[thick] (0,0) rectangle (9,4);
+% Draw rows
+    \draw (0,3.2) -- (9,3.2);
+    \draw (0,2.4) -- (9,2.4);
+    \draw[dashed] (4.5,1.7) -- (4.5,0.7);
+% indicating multiple rows
+    \draw (0,0.8) -- (9,0.8);
+% Labels
+    \node at (-1.5, 2) {\textbf{$N$ Samples}};
+    \node at (4.5, 4.5) {\textbf{$F$ Frequencies}};
+% Text inside cells
+    \node at (4.5, 3.6) {Sample 1 (Complex Row Vector)};
+\node at (4.5, 2.8) {Sample 2 (Complex Row Vector)};
+    \node at (4.5, 0.4) {Sample $N$ (Complex Row Vector)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.5cm}
+
+The dimensions of the SISO input matrix are $N \times F$, where:
+\begin{itemize}
+    \item \textbf{$N$ (Number of Samples):} The number of independent observations, subjects, or trials.
+\item \textbf{$F$ (Number of Frequencies):} The number of discrete frequency points evaluated (must match the length of $\phi$).
+\end{itemize}
+
+\subsection{MIMO: Multi-Input Multi-Output}
+In complex experiments involving multiple sensors or input-output relationships, the data structure expands to include a third dimension.
+The library's \texttt{FRF\_\allowbreak Supervector} function is designed to ingest this multi-dimensional data. This can be represented in MATLAB in two ways:
+
+\subsubsection{The 3D Matrix Approach}
+If all input/output channels share the exact same frequency vector $\phi$, a 3D array is used.
+\vspace{0.5cm}
+\begin{center}
+\begin{tikzpicture}[x=0.5cm,y=0.5cm,z=0.4cm]
+    % Draw the back layers (Channels)
+    \foreach \z in {6,3} {
+        \filldraw[fill=blue!5, draw=black, thick] (0,0,\z) -- (8,0,\z) -- (8,5,\z) -- (0,5,\z) -- cycle;
+    }
+    % Draw the front layer
+    \filldraw[fill=blue!10, draw=black, thick] (0,0,0) -- (8,0,0) -- (8,5,0) -- (0,5,0) -- cycle;
+    
+    % Grid on front layer (Horizontal lines)
+    \draw (0,4,0) -- (8,4,0);
+    \draw (0,3,0) -- (8,3,0);
+    \draw (0,2,0) -- (8,2,0);
+    \draw (0,1,0) -- (8,1,0);
+    
+    % Grid on front layer (Vertical lines)
+    \foreach \x in {1,2,3,4,5,6,7} {
+        \draw (\x,0,0) -- (\x,5,0);
+    }
+    
+    % Labels
+    \node at (-2, 2.5, 0) {$N$ Samples};
+    % Added fill=white to mask the background lines
+    \node[fill=white, inner sep=2pt] at (4, 5.8, 0) {$F$ Frequencies};
+    
+    % M Channels indicator on the bottom right
+    \draw[<->, thick] (8.5, 0, 0) -- (8.5, 0, 6);
+    \node[anchor=west] at (8.8, 0, 3) {$M$ Channels};
+\end{tikzpicture}
+\end{center}
+\vspace{0.5cm}
+
+The dimensions for the 3D matrix are $N \times F \times M$, where:
+\begin{itemize}
+    \item \textbf{$M$ (Number of Channels):} The total number of unique input-output relationships being measured simultaneously.
+\end{itemize}
+
+\subsubsection{The Cell Array Approach}
+For heterogeneous data-sets where different channels might have different sampling parameters or frequency grids, the library utilizes a \textbf{Cell Array}.
+The cell array has a size of $1 \times M$, where each individual cell contains an $N \times F_m$ matrix corresponding to channel $m$. Likewise, \texttt{phi} may be passed as a $1 \times M$ cell array of channel frequency vectors, and \texttt{sample\_time} may be a scalar or a $1 \times M$ vector of time steps.
+\subsection{Internal Transformation: The Supervector}
+Regardless of whether you pass a 2D matrix, a 3D matrix, or a Cell Array, the library internally relies on the \texttt{FRF\_\allowbreak Supervector} function.
+This function transforms each complex FRF into a time-domain Pseudo Impulse Response (PIR) and concatenates the channels horizontally.
+The resulting ``Supervector'' matrix used for internal statistical calculations is always a flattened 2D matrix of dimensions $N \times L_{\text{total}}$, where $L_{\text{total}}$ is the sum of the time-domain samples across all $M$ concatenated channels.
+Its accompanying time vector \texttt{t} is returned as an $L \times 1$ column vector (or a $1 \times M$ cell array of $L_m \times 1$ column vectors for heterogeneous inputs), and all band-generating functions return \texttt{band} in the standardized $2 \times L_{\text{total}}$ orientation (\texttt{[Lower; Upper]}).
+\section{Library Functions}
+
+\subsection{FRF\_pseudoimpulse}
+\textbf{Purpose:} Reconstructs a time-domain signal from complex FRF components.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[x, t] = FRF_pseudoimpulse(y, F, sf)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{y}: Complex FRF values (vector of length $n$).
+    \item \texttt{F}: Vector of evaluated frequencies (in Hz) corresponding to the \texttt{y} values.
+    \item \texttt{sf}: Sampling frequency (in Hz) for the desired time-domain output (i.e., $1/\allowbreak\texttt{sample\_\allowbreak time}$).
+    \item \texttt{x}: Reconstructed time-domain Pseudo Impulse Response ($L \times 1$ column vector).
+    \item \texttt{t}: Generated time vector in seconds ($L \times 1$ column vector, \texttt{(0:1/sf:(1/bf)).'}).
+\end{itemize}
+
+\textbf{Explanation:}
+Think of this function as a translator.
+It takes how a system behaves at different continuous vibrations (frequencies) and translates it into how the system would ``ring'' if you struck it with a hammer once (time domain):
+\[
+x(t) = \sum_{i=1}^{n} \Big( \operatorname{Re}(y_i)\cos(2\pi F_i t) - \operatorname{Im}(y_i)\sin(2\pi F_i t) \Big).
+\]
+To ensure the time signal covers one fundamental period $1/b_f$, it determines the fundamental frequency $b_f$ from the positive entries of \texttt{F}: if all frequencies are exact harmonic multiples of $f_{\min}$ (within $10^{-9}$ relative tolerance), $b_f = f_{\min}$ directly to avoid floating-point GCD drift; otherwise it uses an adapted Euclidean \texttt{numeric\_gcd} routine (with a tolerance cap falling back to $f_{\min}$, or \texttt{sf} if no positive frequencies are provided) \cite{Lippi2025}.
+
+\textbf{Conditional $O(N_{\text{fft}} \log N_{\text{fft}})$ IFFT Acceleration:}
+Both outputs \texttt{x} and \texttt{t} are strictly returned as $L \times 1$ column vectors. To accelerate large frequency grids while preserving bit-accurate trigonometric semantics, \texttt{FRF\_pseudoimpulse} automatically selects a symmetric Inverse FFT fast path (\texttt{N\_fft * ifft(X\_sym, N\_fft, 'symmetric')}) whenever:
+\begin{enumerate}
+    \item $N_{\text{fft}} = \operatorname{round}(\texttt{sf}/b_f)$ corresponds to an exact integer period ($2 \le N_{\text{fft}} \le 2^{24}$, $L \in \{N_{\text{fft}}, N_{\text{fft}}+1\}$),
+    \item the grid is sufficiently dense ($n \ge 32$ and $n > 2\log_2 N_{\text{fft}}$), and
+    \item every frequency $F_i$ maps onto an integer DFT bin $k_i \in [0, \lfloor N_{\text{fft}}/2 \rfloor]$ within $10^{-9}$.
+\end{enumerate}
+When $L = N_{\text{fft}}+1$, the periodic endpoint \texttt{x(1)} is appended at $t = 1/b_f$. For sparse, non-uniform, or non-integer-period grids, the function seamlessly falls back to exact direct trigonometric summation.
+
+\subsection{FRF\_Supervector}
+\textbf{Purpose:} Converts Multi-Input Multi-Output (MIMO) FRFs into concatenated raw PIRs.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[S, t] = FRF_Supervector(FRFs, phi, sample_time)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{FRFs}: Complex frequency response data: a 2D matrix ($N \times F$) for SISO data, a 3D matrix ($N \times F \times M$) for homogeneous MIMO data, or a $1 \times M$ cell array of 2D matrices ($N \times F_m$) for heterogeneous MIMO data.
+    \item \texttt{phi}: Vector of evaluated frequencies (in Hz), or a $1 \times M$ cell array of frequency vectors for heterogeneous data.
+    \item \texttt{sample\_time}: Desired time step $dt = 1/\texttt{sf}$ (scalar, or a $1 \times M$ vector for heterogeneous channels).
+    \item \texttt{S}: Output ``Supervector'' matrix ($N \times L_{\text{total}}$) containing horizontally concatenated raw PIRs.
+    \item \texttt{t}: Generated time vector ($L \times 1$ column vector), or a $1 \times M$ cell array of $L_m \times 1$ column vectors when inputs are heterogeneous (\texttt{FRFs} or \texttt{phi} is a cell array, or \texttt{sample\_time} is non-scalar).
+\end{itemize}
+
+\textbf{Explanation:}
+When dealing with complex systems, you often have multiple sensors measuring data simultaneously (MIMO).
+Analyzing them one by one is tedious and misses the big picture.
+This function uses \texttt{FRF\_\allowbreak pseudoimpulse} to convert all your sensors' frequency data into time data, and then stitches them side-by-side into one long, continuous sequence called a ``Supervector'' \cite{MIMO2026}.
+This allows the library's statistical engines to analyze the entire system's multidimensional behavior simultaneously as a single entity.
+
+\textbf{Handling DC Offsets (0 Hz):} Time-domain transformations are highly sensitive to 0 Hz (DC) components, which can create artificial static offsets in the resulting Pseudo Impulse Responses (PIRs). This library deliberately leaves the frequency vector untouched to preserve your original data structure and assumptions. However, if you experience unwanted static offsets in your time-domain analysis, it is highly recommended that you manually filter out the 0 Hz component from both your frequency vector (\texttt{phi}) and your FRF data matrices prior to passing them into the library functions.
+
+\textbf{Motivation:}
+Many experiments are testing the systems with multiple inputs and measuring multiple outputs, for example in posture control and balance \cite{lippi2023human,10.3389/fnhum.2024.1471132}.
+\subsection{FRF\_ConfidenceBand}
+\textbf{Purpose:} Calculates a confidence band for the average of a set of FRFs.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[avg, sigma, band, Cc, chist, values] = ...
+    FRF_ConfidenceBand(FRFs, phi, sample_time, alpha, B)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{FRFs}: Complex frequency response data ($N \times F$ for SISO, $N \times F \times M$ 3D matrix, or $1 \times M$ cell array for MIMO).
+    \item \texttt{phi}: Vector of evaluated frequencies (in Hz), or a $1 \times M$ cell array for heterogeneous MIMO data.
+    \item \texttt{sample\_time}: Time step resolution $dt$ for the internal PIR conversion.
+    \item \texttt{alpha}: Desired statistical significance level (e.g., $0.95$ for a 95\% confidence band).
+    \item \texttt{B}: Number of bootstrap repetitions (how many random resamples to simulate).
+    \item \texttt{avg}: Mean Pseudo Impulse Response across all samples ($1 \times L$).
+    \item \texttt{sigma}: Sample standard deviation across samples ($1 \times L$).
+    \item \texttt{band}: Standardized $2 \times L$ boundary matrix: Row 1 is the lower bound (\texttt{avg - Cc*sigma}) and Row 2 is the upper bound (\texttt{avg + Cc*sigma}).
+    \item \texttt{Cc}: Threshold multiplier constant derived from the empirical bootstrap distribution.
+    \item \texttt{chist}, \texttt{values}: Cumulative histogram and bin-edge threshold values returned by \texttt{histcounts} (1000-bin CDF normalization), retained for plotting and backward compatibility.
+\end{itemize}
+
+\textbf{Explanation:}
+A confidence band tells you where the \textit{true average} of your system is likely to fall.
+Because we don't assume our data is perfectly uniform, this function uses a non-parametric ``bootstrap'' method \cite{Lippi2025}.
+Imagine pulling data points out of a hat, recording the average, putting them back, and repeating this \texttt{B} times (often 1000 or more).
+In each bootstrap iteration, zero-variance features are protected via \texttt{sb(sb == 0) = 1} before computing the studentized maximum deviation $\max(|\bar{x} - \bar{x}_b| ./ s_b)$.
+Non-finite statistics are filtered out (raising \texttt{FRF\_\allowbreak ConfidenceBand:\allowbreak NonFiniteStatistic} if none remain), and \texttt{Cc} is computed via \textbf{exact linear interpolation} on the sorted empirical statistics \texttt{STAT} (at position $1 + (n_{\text{stat}}-1)\alpha$) rather than coarse 1000-bin histogram edge lookup. This avoids histogram bin-collapse inaccuracies on heavy-tailed bootstrap distributions while keeping \texttt{chist} and \texttt{values} available for visualization.
+
+\textbf{Comparing Paired Samples:}
+It is important to note that standard confidence bands can easily be used to compare groups of FRFs when your data consists of \textit{paired samples} (for example, testing the exact same subject under two different experimental conditions).
+To do this, you do not need a specialized paired-test function.
+Instead, you first subtract the paired FRFs from each other to create a single set of ``difference FRFs'' (Condition A $-$ Condition B for each subject).
+Then, you simply compute a standard confidence band (\texttt{FRF\_\allowbreak ConfidenceBand}) on this new difference set.
+To interpret the results, look at the horizontal axis corresponding to zero.
+If the zero line falls completely outside of your computed confidence band, you reject the null hypothesis.
+In plain terms: if the band representing the average difference does not touch zero, you have proven a statistically significant difference between the two conditions.
+
+\subsection{FRF\_PredictionBand}
+\textbf{Purpose:} Calculates a prediction band for future, individual FRF observations.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[avg, sigma, band, Cp, chist, values] = ...
+    FRF_PredictionBand(FRFs, phi, sample_time, alpha, B)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{FRFs}, \texttt{phi}, \texttt{sample\_time}, \texttt{alpha}, \texttt{B}: Same baseline inputs and bootstrap controls as \texttt{FRF\_ConfidenceBand} (supporting SISO, 3D MIMO, and cell-array MIMO data).
+    \item \texttt{avg}, \texttt{sigma}: Baseline mean and standard deviation ($1 \times L$).
+    \item \texttt{band}: Standardized $2 \times L$ boundary matrix: Row 1 is the lower bound (\texttt{avg - Cp*sigma}) and Row 2 is the upper bound (\texttt{avg + Cp*sigma}).
+    \item \texttt{Cp}: Threshold multiplier constant computed by linear interpolation on the sorted empirical distribution of the $N \times B$ studentized individual deviations.
+    \item \texttt{chist}, \texttt{values}: Cumulative histogram and bin-edge threshold values returned by \texttt{histcounts} (1000-bin CDF normalization).
+\end{itemize}
+
+\textbf{Explanation:}
+While a \textit{confidence} band shows where the average will be, a \textit{prediction} band shows where the \textit{next single measurement} is likely to land.
+Therefore, prediction bands are inherently wider. This function uses the same resampling logic with the \texttt{sb(sb == 0) = 1} zero-variance guard, vectorizes the individual deviations $\max(|y_t - \bar{x}_b| ./ s_b)$ across all $N$ samples, filters non-finite entries (\texttt{FRF\_\allowbreak PredictionBand:\allowbreak NonFiniteStatistic}), and calculates \texttt{Cp} via exact linear-interpolated empirical quantile on sorted \texttt{STAT} so that outlier tails never distort the quantile \cite{Lippi2025}.
+
+\textbf{Note on \texttt{values}:} \texttt{values} contains the bin edges (threshold values) corresponding to the \texttt{chist} cumulative histogram. It is a common misconception that this output contains the raw PIRs of every single bootstrap run; the raw PIRs are intentionally discarded during the loop to save memory. If you do not need to plot the empirical CDF, use the tilde (\texttt{$\sim$}) operator (e.g., \texttt{[avg, sigma, band, Cp, $\sim$, $\sim$]}) to ignore these outputs, keeping your workspace clean and saving RAM.
+
+\subsection{FRF\_ConfidenceBandDifference}
+\textbf{Purpose:} Computes confidence bands on the difference between the means of two distinct groups.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[avg, sigma, band, Cc, chist, values] = ...
+    FRF_ConfidenceBandDifference(FRF1, FRF2, phi, sample_time, alpha, B, Bs)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{FRF1}, \texttt{FRF2}: Complex frequency response data for Groups 1 and 2 (2D $N \times F$, 3D MIMO $N \times F \times M$, or $1 \times M$ cell arrays). Both groups must contain the same number of samples ($N_1 = N_2$; mismatched sizes raise \texttt{FRF\_\allowbreak ConfidenceBandDifference:\allowbreak UnequalSampleSizes}).
+    \item \texttt{phi}, \texttt{sample\_time}, \texttt{alpha}: Frequency vector(s), time step resolution, and significance level.
+    \item \texttt{B}: Number of outer bootstrap repetitions for the main test statistic distribution.
+    \item \texttt{Bs}: Number of inner bootstrap repetitions used to estimate the studentized standard deviation.
+    \item \texttt{avg}, \texttt{sigma}: Mean difference between the group PIRs ($\bar{y}_1 - \bar{y}_2$) and its inner-bootstrap standard deviation ($1 \times L$).
+    \item \texttt{band}: Standardized $2 \times L$ boundary matrix: Row 1 is the lower bound (\texttt{avg - Cc*sigma}) and Row 2 is the upper bound (\texttt{avg + Cc*sigma}).
+    \item \texttt{Cc}, \texttt{chist}, \texttt{values}: Threshold multiplier constant (via linear interpolation of sorted \texttt{STAT}) and 1000-bin cumulative histogram outputs.
+\end{itemize}
+
+\textbf{Explanation:}
+If you have two different batches of products (or a system before and after a modification), you want to know if their differences are mathematically significant or just random noise.
+This function ingests two sets of data (\texttt{FRF1} and \texttt{FRF2}), supporting both homogeneous matrices and heterogeneous MIMO cell arrays.
+It uses a nested vectorized bootstrap approach (with \texttt{sb(sb == 0) = 1} protection against zero-variance bootstrap draws and non-finite filtering via \texttt{FRF\_\allowbreak ConfidenceBandDifference:\allowbreak NonFiniteStatistic}) to estimate standard deviations and evaluate the difference between the two group averages, computing \texttt{Cc} via exact linear-interpolated quantile.
+If the resulting band does not cross zero, it proves a statistically significant difference exists between the two groups.
+The rigorous theoretical formulation for this unpaired test approach was introduced as supporting methodology for systems neuroscience research \cite{10.3389/fnsys.2025.1466809, lippi2025unpaired}.
+
+\subsection{FRF\_MinimalPredictionBand}
+\textbf{Purpose:} Computes the minimum threshold needed to encompass a specific tested FRF.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[avg, sigma, band, Cp, chist, values, alpha] = ...
+    FRF_MinimalPredictionBand(X, FRFs, phi, sample_time, B)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{X}: Single complex FRF test sample ($1 \times F$, $1 \times F \times M$ 3D MIMO array, or $1 \times M$ cell array).
+    \item \texttt{FRFs}: Baseline/historical complex FRF dataset ($N \times F$, $N \times F \times M$, or $1 \times M$ cell array).
+    \item \texttt{phi}, \texttt{sample\_time}, \texttt{B}: Frequency vector(s), time step $dt$, and number of bootstrap iterations.
+    \item \texttt{avg}, \texttt{sigma}: Baseline mean and standard deviation ($1 \times L$).
+    \item \texttt{band}: Standardized $2 \times L$ boundary matrix (\texttt{[avg - Cp*\allowbreak sx\_\allowbreak band;\allowbreak avg + Cp*\allowbreak sx\_\allowbreak band]}) scaled to just encompass \texttt{X}.
+    \item \texttt{Cp}: Minimal studentized threshold $\max(|x_t - \bar{x}| ./ s_{\text{safe}})$ required to include \texttt{X}.
+    \item \texttt{chist}, \texttt{values}: 1000-bin cumulative histogram and bin-edge values retained for plotting and backward compatibility.
+    \item \texttt{alpha}: Exact empirical CDF probability level associated with encompassing \texttt{X}, computed directly as \texttt{mean(STAT <= Cp)}.
+\end{itemize}
+
+\textbf{Explanation:}
+Instead of asking ``What is the 95\% boundary?'', this function asks the reverse: ``I have a specific test sample (\texttt{X}); what boundary level (\texttt{alpha}) do I need to draw so that it just barely fits inside?''.
+It compares the test sample against the baseline \texttt{FRFs}. If the resulting \texttt{alpha} is extremely high (e.g., $0.999$), it means your test sample is highly abnormal compared to the baseline, which is useful for damage detection or fault diagnosis \cite{Lippi2025, 10.1007/978-3-031-97950-7_16}.
+
+In the current implementation, non-finite bootstrap statistics are filtered (\texttt{FRF\_\allowbreak Minimal\allowbreak Prediction\allowbreak Band:\allowbreak NonFinite\allowbreak Statistic}), zero-variance features are guarded both inside the bootstrap loop (\texttt{sb(sb == 0) = 1}) and in the baseline (\texttt{sx\_\allowbreak safe(\allowbreak sx\_\allowbreak safe == 0) = 1}), and \texttt{alpha} is computed from the \textbf{exact empirical CDF} (\texttt{mean(STAT <= Cp)}) rather than 1000-bin histogram interpolation so heavy-tailed bootstrap outliers cannot collapse the probability estimate. Furthermore, when constructing \texttt{band}, \texttt{sx\_band} uses the true baseline \texttt{sigma} everywhere except at zero-variance indices where the test sample actually differs from the baseline mean (\texttt{sx == 0 \& xt \textasciitilde= xm}, where \texttt{sx\_band = 1}), ensuring \texttt{band} always encompasses \texttt{X} without inflating constant baseline points.
+
+\textit{Note: I added this function (as well as FRF\_pdf) to the library to provide a likelihood estimation after a colleague at a conference asked me if the library provided a way to estimate the probability of a sample.
+I acknowledge that this test is a bit peculiar in that, instead of testing an hypothesis against data, it formulates an ad hoc hypothesis after the data is observed.
+In the meanwhile that we reflect about the epistemological drawbacks of this approach you can use it as a proxy of sample probability for your classification and diagnosis system.}
+
+\subsection{FRF\_pdf}
+\textbf{Purpose:} Estimates the Cumulative Density Function (CDF) and Probability Density Function (PDF) associated with a specific sample.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[cdf, pdf, sigma_cdf, sigma_pdf] = ...
+    FRF_pdf(X, FRFs, phi, sample_time, B, metric)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{X}, \texttt{FRFs}, \texttt{phi}, \texttt{sample\_time}, \texttt{B}: Single test sample, baseline dataset (supporting SISO, 3D MIMO, and cell-array MIMO inputs), frequency vector(s), time step $dt$, and bootstrap iterations.
+    \item \texttt{metric}: \textit{(Optional; 5 or 6 input arguments accepted)} Distance measure between samples and the bootstrap mean: \texttt{'squared'} (sum of squared residuals, default), \texttt{'max'} (maximum absolute difference), or a custom function handle \texttt{@(x, y) ...}.
+    \item \texttt{cdf}, \texttt{pdf}: Estimated cumulative probability and probability density of \texttt{X}.
+    \item \texttt{sigma\_cdf}, \texttt{sigma\_pdf}: Bootstrap standard deviations of the CDF and PDF estimates.
+\end{itemize}
+
+\textbf{Explanation:}
+This function calculates the empirical statistical probability of observing a specific sample (\texttt{X}) given a baseline set of data (\texttt{FRFs}).
+It uses a smoothing window \texttt{Ds = max(1, fix(N/20))} across the sorted bootstrap distances (with an epsilon guard \texttt{1e-10} against zero distance differences) to estimate smooth probability density (PDF) and cumulative probability (CDF) values, helping users quantify where a sample falls on the distribution of historical data \cite{10.1007/978-3-031-97950-7_16}.
+
+\textit{Note: I added this function and FRF\_MinimalPredictionBand presented above to provide a likelihood estimation after being asked if the library provided a way to estimate the probability of a sample.
+Being based on Euclidean distance between the FRFs (the different metrics you can use), the implementation of this function goes a bit against the aim of avoiding arbitrary scalar values to be used for the statistics, that was the main motivation behind developing this library on the basis of the Fourier transform of the FRFs (i.e., the PIRs).
+Anyways as it can be useful to estimate somehow the likelihood of a sample, for example for anomaly detection, this function is kept here.}
+
+\subsection{FRF\_permanova}
+\textbf{Purpose:} Performs Permutational Multivariate Analysis of Variance on FRF data.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[p_value, F_obs, R2, perm_F] = ...
+    FRF_permanova(FRFs, groups, phi, sample_time, B)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{FRFs}: Complex frequency response data (SISO 2D, MIMO 3D, or $1 \times M$ cell arrays).
+    \item \texttt{groups}: Vector of group labels (length $N$) corresponding to each sample in \texttt{FRFs}.
+    \item \texttt{phi}, \texttt{sample\_time}, \texttt{B}: Frequency vector(s), time step $dt$, and number of permutations used to build the null distribution.
+    \item \texttt{p\_value}: Permutation significance value ($\sum(\texttt{perm\_F} \ge \texttt{F\_obs}) / B$).
+    \item \texttt{F\_obs}: Observed pseudo-$F$ statistic for the true group assignments.
+    \item \texttt{R2}: Effect size ($R^2 = SS_A / SS_T$), the proportion of variance explained by the grouping.
+    \item \texttt{perm\_F}: $B \times 1$ vector of pseudo-$F$ statistics across all permutations.
+\end{itemize}
+
+\textbf{Explanation:}
+Standard MANOVA requires data to follow multivariate normal distributions.
+PERMANOVA bypasses this by using permutations (shuffling group labels randomly) \cite{MIMO2026}.
+After transforming the data into Supervectors, this function applies Z-score standardization (with \texttt{S\_std(S\_std == 0) = 1} to prevent division by zero).
+This ensures that channels with massive physical magnitudes don't unfairly overshadow channels with small numerical magnitudes.
+It calculates how much variance exists \textit{within} groups ($SS_W$) versus \textit{between} groups ($SS_A$), and shuffles the group labels \texttt{B} times to generate \texttt{p\_value}.
+
+\textbf{Exact \texttt{D\_sq} Distance-Matrix Optimization:}
+When the number of concatenated time features exceeds the sample count ($L > N$) and $N \le 2000$, \texttt{FRF\_permanova} automatically precomputes the exact $N \times N$ squared Euclidean distance matrix
+\[
+D_{\text{sq}} = \max\!\big(0,\, \|s_i\|^2 + \|s_j\|^2 - 2 S S^\top\big),
+\]
+symmetrizes it, zeros the diagonal, and evaluates $SS_T = \frac{1}{2N}\sum D_{\text{sq}}$ and each permuted $SS_W = \sum_g \frac{1}{2 n_g}\sum_{i,j \in g} D_{\text{sq}}(i,j)$ in $O(N^2)$ time per permutation instead of $O(N \cdot L)$. This yields results mathematically identical to the centroid-based formulation (which is used automatically when $L \le N$ or $N > 2000$).
+
+\subsection{FRF\_Plotbands}
+\textbf{Purpose:} A visual utility to plot time-domain averages and confidence/prediction bands.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+h = FRF_Plotbands(time, avg, band, color)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{time}: 1D numeric vector ($1 \times L$ or $L \times 1$) containing the time steps for the x-axis.
+    \item \texttt{avg}: 1D numeric vector ($1 \times L$ or $L \times 1$) containing the average PIR values (must match the length $L$ of \texttt{time}).
+    \item \texttt{band}: $2 \times L$ numeric matrix containing the boundary values (Row 1: Lower bound, Row 2: Upper bound).
+    \item \texttt{color}: $1 \times 3$ real RGB vector with finite values in $[0, 1]$ defining the base color.
+    \item \texttt{h}: Handle to the current figure (\texttt{gcf}).
+\end{itemize}
+
+\textbf{Explanation:}
+This is a graphical helper function that plots the average line solidly in a muted shade (\texttt{color/2}, \texttt{LineWidth = 2}), applies \texttt{hold(gca, 'on')}, and draws the lower (\texttt{band(1,:)}) and upper (\texttt{band(2,:)}) boundaries as dash-dotted lines (\texttt{color}, \texttt{LineWidth = 1.5}).
+Both row ($1 \times L$) and column ($L \times 1$) vectors for \texttt{time} and \texttt{avg} are normalized internally to row orientation so they plot identically. Prior to drawing, the function enforces strict validation with descriptive error identifiers:
+\texttt{FRF\_\allowbreak Plotbands:\allowbreak InvalidVector\allowbreak Input}, \texttt{FRF\_\allowbreak Plotbands:\allowbreak LengthMismatch}, \texttt{FRF\_\allowbreak Plotbands:\allowbreak InvalidBandSize}, and \texttt{FRF\_\allowbreak Plotbands:\allowbreak InvalidColor}.
+\section{Example Scripts}
+
+To help users understand the practical implementation of the library, three comprehensive example scripts are included.
+These scripts demonstrate full analysis pipelines, from loading data to plotting statistical bands.
+The experimental data-sets (provided as \texttt{.mat} files) used in these scripts are derived from real-world posture control and engineering studies, which are thoroughly described in their respective research papers.
+Table \ref{tab:scripts} provides an overview of these scripts.
+
+\begin{table}[ht!]
+    \centering
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{4.8cm}|>{\raggedright\arraybackslash}p{6.6cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
+        \hline
+        \textbf{Script Name} & \textbf{Purpose \& Workflow} & \textbf{Associated Literature} \\
+        \hline
+        \texttt{SCRIPT\_Example.m} & Demonstrates Bode plotting, 95\% prediction band computation (\texttt{FRF\_PredictionBand}), CDF histogram plotting, and time-domain evaluation of test samples.
+& \cite{Lippi2025, 10.3389/fnsys.2025.1466809} \\
+        \hline
+        \texttt{SCRIPT\_Example\_\allowbreak MIMO.m} & Expands the workflow to synthetic 3D MIMO arrays, performs pairwise unpaired comparisons (\texttt{FRF\_\allowbreak ConfidenceBandDifference}), and executes a global PERMANOVA test.
+& \cite{MIMO2026, lippi2025unpaired} \\
+        \hline
+        \texttt{SCRIPT\_MinBandExample.m} & Evaluates a left-out test sample against a baseline dataset, computing the minimal encompassing prediction band and empirical probability estimates (\texttt{FRF\_\allowbreak pdf}).
+& \cite{10.1007/978-3-031-97950-7_16} \\
+        \hline
+    \end{tabular}
+    \caption{Overview of the example scripts provided in the library, mapping their workflows to the corresponding published databases and methodologies.}
+    \label{tab:scripts}
+\end{table}
+
+\subsection{SCRIPT\_Example.m}
+\textbf{Purpose:} Bode plots, bootstrap prediction bands, and time-domain sample inspection. \\
+\textbf{Key Functions Demonstrated:} \texttt{FRF\_\allowbreak PredictionBand}, \texttt{FRF\_\allowbreak pseudoimpulse}, \texttt{recompactUp}.
+
+\textbf{Explanation:}
+This script provides a foundational SISO workflow using the provided datasets \texttt{SET1.mat} (reference/baseline group) and \texttt{FRF\_All.mat} (test samples \texttt{FRF\_DEC}, \texttt{FRF\_IC}, \texttt{FRF\_EM}) \cite{Lippi2025, 10.3389/fnsys.2025.1466809}.
+First, it plots frequency-domain amplitude and unwrapped phase (via \texttt{recompactUp}) for both the baseline and test samples.
+It then computes a 95\% prediction band with \texttt{FRF\_\allowbreak PredictionBand}, plots the empirical bootstrap CDF histogram (\texttt{values(1:end-1)} vs.\ \texttt{chist}) alongside threshold \texttt{Cp}, and finally transforms all baseline and test FRFs via \texttt{FRF\_\allowbreak pseudoimpulse} to visualize whether the test PIRs fall outside the standardized lower (\texttt{band(1,:)}) and upper (\texttt{band(2,:)}) boundaries.
+
+\subsection{SCRIPT\_Example\_MIMO.m}
+\textbf{Purpose:} Multivariate MIMO analysis, pairwise unpaired group comparisons, and global PERMANOVA testing. \textbf{Key Functions Demonstrated:} \texttt{FRF\_\allowbreak Supervector}, \texttt{FRF\_\allowbreak Confidence\allowbreak BandDifference}, \texttt{FRF\_\allowbreak permanova}, \texttt{recompactUp}.
+
+\textbf{Explanation:}
+Modern experimental setups often record multiple inputs and outputs simultaneously, creating complex matrices of data.
+This script constructs synthetic 3D MIMO arrays ($N=15$ subjects per group, $11$ frequencies, $M=2$ channels: Body Sway and Muscle EMG) for three groups (Healthy A, Pathological, Healthy B) \cite{MIMO2026}.
+After visualizing the frequency-domain Bode plots across both channels, it runs pairwise unpaired tests (\texttt{FRF\_\allowbreak ConfidenceBandDifference}, $B=500, B_s=50$) for Healthy A vs.\ Pathological and Healthy A vs.\ Healthy B using a stitched Supervector time axis constructed from \texttt{FRF\_\allowbreak Supervector}.
+Crucially, it then combines all 45 subjects into a single $45 \times 11 \times 2$ tensor, assigns group labels, and executes \texttt{FRF\_\allowbreak permanova} ($B=999$) to obtain a global p-value, pseudo-$F$, and $R^2$ without inflating Type I error.
+
+\subsection{SCRIPT\_MinBandExample.m}
+\textbf{Purpose:} Evaluating an individual sample against a baseline population. \textbf{Key Functions Demonstrated:} \texttt{FRF\_\allowbreak MinimalPredictionBand}, \texttt{FRF\_\allowbreak pdf}, \texttt{FRF\_\allowbreak pseudoimpulse}.
+
+\textbf{Explanation:}
+Instead of comparing groups, this script addresses the scenario of evaluating a single held-out measurement.
+It loads \texttt{SET1.mat}, holds out subject \texttt{leout = 20} as the test sample \texttt{X} against the remaining baseline subjects \texttt{SET} \cite{10.1007/978-3-031-97950-7_16}.
+Using \texttt{FRF\_\allowbreak MinimalPredictionBand} ($B=1000$), it finds the tightest boundary constant \texttt{Cp} and exact empirical \texttt{alpha} that just encompass \texttt{X}, plots both the bootstrap CDF histogram and the time-domain minimal band alongside \texttt{X} and the baseline PIRs, and finally computes \texttt{FRF\_\allowbreak pdf} to report empirical CDF/PDF likelihood estimates.
+\subsection{Industrial Process Control \& MIMO Anomaly Detection}
+While much of the inspiration for this library stems from clinical neurology and posture control \cite{10.3389/fnsys.2025.1466809}, the multi-dimensional nature of the \texttt{FRF\_Supervector} makes it perfectly suited for industrial engineering and process control \cite{MIMO2026}. 
+
+For instance, if you are monitoring a heavy machinery plant with multiple vibration sensors (inputs) and acoustic monitors (outputs), you can structure your 2x2 MIMO data as a 3D matrix. 
+
+\textbf{Guidance on Tuning $\alpha$ (Confidence Levels):}
+In clinical and formal academic settings, it is standard practice to set $\alpha = 0.95$ (a 95\% boundary). However, in industrial applications such as predictive maintenance or early-warning plant alarms, you may purposefully want to tune this parameter down to $\alpha = 0.90$ or even $0.85$. A lower $\alpha$ creates a tighter band, increasing the system's sensitivity to anomalies at the cost of a higher false-alarm rate. Tune this parameter based on your specific operational tolerance for false positives.
+
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+% Example: 20 historical machine runs, evaluated at 500 frequencies,
+% across 4 channels (e.g., 2 inputs x 2 outputs flattened to M=4)
+% mock_MIMO_data dimensions: [20 x 500 x 4]
+
+% Calculate a multidimensional prediction band for the entire system
+alpha = 0.90; % 90% confidence for early warning
+B = 1000;
+[avg, sigma, band] = FRF_PredictionBand(mock_MIMO_data, phi, sample_time, alpha, B);
+\end{lstlisting}
+
+\textbf{Extracting Out-of-Bounds Points:}
+Once you have established your statistical bands, you can dynamically find and highlight specific violations in a new test sample (\texttt{pir\_test}). Because MATLAB requires identical matrix dimensions for logical operations, ensure both your test signal and your boundaries are formatted as column vectors:
+
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+% 1. Extract the upper and lower boundaries (utilizing the standardized row order)
+band_lower = band(1, :)';
+band_upper = band(2, :)';
+
+% 2. Ensure the test sample is a column vector
+pir_test = pir_test(:); 
+
+% 3. Find logical indices of all points violating the boundaries
+out_of_bounds = (pir_test > band_upper) | (pir_test < band_lower);
+
+% 4. Highlight violations on an existing plot
+% (For MIMO data, 'time' is the stitched supervector time axis)
+plot(time(out_of_bounds), pir_test(out_of_bounds), 'r*', 'MarkerSize', 8);
+\end{lstlisting}
+
+\section{Revision History}
+
+\subsection*{Version 1.1.0 (December 4, 2026)}
+\begin{itemize}
+    \item \textbf{Empirical Quantile \& CDF Accuracy:} \texttt{FRF\_\allowbreak Confidence\allowbreak Band}, \texttt{FRF\_\allowbreak Prediction\allowbreak Band}, and \texttt{FRF\_\allowbreak Confidence\allowbreak Band\allowbreak Difference} now filter non-finite bootstrap statistics and compute \texttt{Cc} / \texttt{Cp} via exact linear interpolation of sorted \texttt{STAT}, avoiding 1000-bin \texttt{histcounts} collapse on heavy-tailed distributions while retaining \texttt{chist} and \texttt{values}. \texttt{FRF\_\allowbreak Minimal\allowbreak PredictionBand} now computes \texttt{alpha = mean(STAT <= Cp)} from the exact empirical CDF.
+    \item \textbf{Zero-Variance Safeguards \& Validation:} Fixed the \texttt{Cp} variable typo in \texttt{FRF\_\allowbreak ConfidenceBand} and \texttt{FRF\_\allowbreak Confidence\allowbreak BandDifference}, added \texttt{sb(sb == 0) = 1} guards across bootstrap loops, added selective \texttt{sx\_band} handling in \texttt{FRF\_\allowbreak Minimal\allowbreak PredictionBand}, and enforced strict vector/matrix/RGB validation and row normalization in \texttt{FRF\_\allowbreak Plotbands}.
+    \item \textbf{Performance Optimizations:} Added conditional $O(N_{\text{fft}} \log N_{\text{fft}})$ symmetric \texttt{ifft} acceleration in \texttt{FRF\_\allowbreak pseudoimpulse} and exact squared Euclidean distance-matrix (\texttt{D\_sq}) evaluation in \texttt{FRF\_\allowbreak permanova} for $L > N, N \le 2000$.
+    \item \textbf{Consistent Orientation \& MIMO Cell-Array Support:} Standardized $L \times 1$ column-vector outputs in \texttt{FRF\_\allowbreak pseudoimpulse} and \texttt{FRF\_\allowbreak Supervector}, standardized $2 \times L$ \texttt{[Lower; Upper]} band matrices, and ensured consistent sample counting for $1 \times M$ cell-array MIMO inputs.
+    \item \textbf{Documentation:} Imported \texttt{Manual.tex} and \texttt{references.bib} into \texttt{docs/} and aligned all signatures, behavioral descriptions, and example script sections with the codebase.
+\end{itemize}
+
+\subsection*{Version 1.0.0 (September 14, 2026)}
+\begin{itemize}
+    \item Initial official release with Zenodo software archiving (\texttt{10.5281/zenodo.22747031}) and \texttt{CITATION.cff} metadata.
+    \item Standardized \texttt{band} matrix row ordering (\texttt{[Lower; Upper]}), expanded internal MATLAB help blocks, added 0 Hz DC-offset guidance, and added industrial MIMO anomaly-detection examples.
+\end{itemize}
+
+\newpage
+\bibliographystyle{plain} 
+\bibliography{references}
+
+\end{document}

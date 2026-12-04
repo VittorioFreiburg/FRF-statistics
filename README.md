@@ -70,21 +70,21 @@ To help you get started with real analysis pipelines, this repository includes t
 - `SCRIPT_MinBandExample.m`: Focuses on evaluating a single test sample against a baseline, calculating minimal encompassing prediction bands (`FRF_MinimalPredictionBand`) and exact empirical probabilities (`FRF_pdf`).
 
 ## Documentation
-A comprehensive Reference Manual (PDF) is included in this repository. It provides a didactic, step-by-step explanation of every function, its parameters, and the underlying statistical theory.
+A comprehensive Reference Manual ([`Manual.pdf`](Manual.pdf)) and its LaTeX source files ([`docs/Manual.tex`](docs/Manual.tex), [`docs/references.bib`](docs/references.bib)) are included in this repository. It provides a didactic, step-by-step explanation of every function, its parameters, and the underlying statistical theory.
 
 ## How to Cite
-If you use this library in your research, please cite the manual/software repository directly:
+If you use this library in your research, please cite the software archive (Zenodo Concept DOI [`10.5281/zenodo.22747031`](https://doi.org/10.5281/zenodo.22747031), see [`CITATION.cff`](CITATION.cff)) and/or the Reference Manual directly:
 
 ```bibtex
 @techreport{lippi2026frfmanual,
   title       = {Statistical Analysis of Frequency Response Functions: A MATLAB Library Reference Manual},
   author      = {Lippi, Vittorio},
   year        = {2026},
-  month       = {March},
+  month       = {December},
   type        = {Technical Report},
   institution = {Calejo},
-  doi         = {10.5281/zenodo.18888167},
-  url         = {https://doi.org/10.5281/zenodo.18888167}
+  doi         = {10.5281/zenodo.18888166},
+  url         = {https://doi.org/10.5281/zenodo.18888166}
 }
 ```
 Depending on the specific methodologies utilized from this library, please also consider citing the primary research papers where these algorithms were introduced:
