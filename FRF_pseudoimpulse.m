@@ -17,6 +17,14 @@ function [x,t] = FRF_pseudoimpulse(y,F,sf)
 %       x  : Reconstructed time-domain PIR (L x 1 column vector).
 %       t  : Corresponding time vector in seconds (L x 1 column vector).
 
+% Guardrail: non-fatal warning when 0 Hz (DC) is included
+if any(F == 0)
+    warning('FRF_pseudoimpulse:ZeroFrequencyDC', ...
+        ['Frequency vector F contains 0 Hz (DC). DC components can introduce ' ...
+         'artificial static offsets in time-domain PIRs; consider filtering out ' ...
+         '0 Hz unless static offset retention is intentional.']);
+end
+
 % Define tolerance for floating-point GCD calculation
 F_pos = F(F > 0);
 if isempty(F_pos)
@@ -41,6 +49,14 @@ end
 % Define the time vector based on the period (1/bf) and sampling rate (1/sf)
 step = 1/sf;
 t = (0:step:(1/bf)).';
+
+% Guardrail: non-fatal warning if incommensurate frequencies yield an unusually long PIR
+if length(t) > 1e5
+    warning('FRF_pseudoimpulse:LargeTimeVector', ...
+        ['Reconstructed PIR has %d time samples (fundamental frequency bf = %.3e Hz). ' ...
+         'Non-commensurate floating-point frequency spacing can inflate memory usage; ' ...
+         'consider rounding F to a common frequency resolution.'], length(t), bf);
+end
 
 n = length(F);
 

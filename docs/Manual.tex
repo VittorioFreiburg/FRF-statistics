@@ -21,7 +21,7 @@
 
 \title{Statistical Analysis of Frequency Response Functions: \\ A MATLAB Library Reference Manual}
 \author{Vittorio Lippi}
-\date{Version 1.1.0 --- December 4, 2026}
+\date{Version 1.2.0 --- December 24, 2026}
 
 \begin{document}
 
@@ -72,7 +72,8 @@ Frequency Response Functions (FRFs) are essential in engineering and applied sci
 However, performing statistics directly on complex numbers in the frequency domain is mathematically cumbersome and often non-intuitive.
 \begin{table}[ht!]
     \centering
-    \renewcommand{\arraystretch}{1.35}
+    \small
+    \renewcommand{\arraystretch}{1.15}
     \begin{tabular}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{5.5cm}|>{\raggedright\arraybackslash}p{1.3cm}|>{\raggedright\arraybackslash}p{3.4cm}|}
         \hline
         \textbf{Question} & \textbf{Test} & \textbf{Source} & \textbf{Inspiration} \\
@@ -89,8 +90,11 @@ However, performing statistics directly on complex numbers in the frequency doma
         How abnormal is this specific tested sample compared to the baseline population?
 & Minimal Encompassing Prediction Band \newline (\texttt{FRF\_\allowbreak MinimalPredictionBand}) & \cite{Lippi2025, 10.1007/978-3-031-97950-7_16} & It is a usual and legitimate question. \\
         \hline
-        Does the variance between multiple groups of MIMO FRFs exceed the variance within the groups?
-& Permutational Multivariate Analysis of Variance \newline (\texttt{FRF\_\allowbreak permanova}) & \cite{MIMO2026} & In \cite{lippi2023modeling}, for example, two clinical conditions were compared with the healthy control group; a multiple group comparison could have been useful \\
+        Does the variance between multiple groups of MIMO FRFs exceed the variance within the groups (and is group dispersion homogeneous)?
+& Permutational Multivariate Analysis of Variance \& optional PERMDISP \newline (\texttt{FRF\_\allowbreak permanova}) & \cite{MIMO2026} & In \cite{lippi2023modeling}, for example, two clinical conditions were compared with the healthy control group; a multiple group comparison could have been useful \\
+        \hline
+        How can new test samples or continuous streams be scored rapidly against a pre-calibrated prediction band?
+& Cached Empirical Scoring \& Linear Synthesis \newline (\texttt{FRF\_\allowbreak ScoreFromCache}, \texttt{FRF\_\allowbreak SynthesisMatrix}) & \cite{Lippi2025, MIMO2026} & High-throughput industrial anomaly detection and large-cohort clinical screening \\
         \hline
         What is the probability of observing this specific FRF sample given historical data?
 & Empirical Probability Density Function Estimation \newline (\texttt{FRF\_\allowbreak pdf}) & \cite{10.1007/978-3-031-97950-7_16} & Useful for classification \\
@@ -296,7 +300,7 @@ Analyzing them one by one is tedious and misses the big picture.
 This function uses \texttt{FRF\_\allowbreak pseudoimpulse} to convert all your sensors' frequency data into time data, and then stitches them side-by-side into one long, continuous sequence called a ``Supervector'' \cite{MIMO2026}.
 This allows the library's statistical engines to analyze the entire system's multidimensional behavior simultaneously as a single entity.
 
-\textbf{Handling DC Offsets (0 Hz):} Time-domain transformations are highly sensitive to 0 Hz (DC) components, which can create artificial static offsets in the resulting Pseudo Impulse Responses (PIRs). This library deliberately leaves the frequency vector untouched to preserve your original data structure and assumptions. However, if you experience unwanted static offsets in your time-domain analysis, it is highly recommended that you manually filter out the 0 Hz component from both your frequency vector (\texttt{phi}) and your FRF data matrices prior to passing them into the library functions.
+\textbf{Handling DC Offsets (0 Hz) and Non-Fatal Guardrails:} Time-domain transformations are highly sensitive to 0 Hz (DC) components, which can create artificial static offsets in the resulting Pseudo Impulse Responses (PIRs). This library deliberately leaves the frequency vector untouched to preserve your original data structure and assumptions, but emits a non-fatal, suppressible warning (\texttt{FRF\_\allowbreak pseudoimpulse:\allowbreak ZeroFrequencyDC}, deduplicated per channel inside \texttt{FRF\_\allowbreak Supervector}) whenever 0 Hz is present, as well as a warning (\texttt{FRF\_\allowbreak pseudoimpulse:\allowbreak LargeTimeVector}) if incommensurate floating-point frequencies yield more than $10^5$ time samples. Unless static offset retention is intentional, filter out the 0 Hz component from both \texttt{phi} and your FRF data matrices prior to analysis.
 
 \textbf{Motivation:}
 Many experiments are testing the systems with multiple inputs and measuring multiple outputs, for example in posture control and balance \cite{lippi2023human,10.3389/fnhum.2024.1471132}.
@@ -437,9 +441,11 @@ Being based on Euclidean distance between the FRFs (the different metrics you ca
 Anyways as it can be useful to estimate somehow the likelihood of a sample, for example for anomaly detection, this function is kept here.}
 
 \subsection{FRF\_permanova}
-\textbf{Purpose:} Performs Permutational Multivariate Analysis of Variance on FRF data.
+\textbf{Purpose:} Performs Permutational Multivariate Analysis of Variance (and optional PERMDISP dispersion testing) on FRF data.
 \begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
 [p_value, F_obs, R2, perm_F] = ...
+    FRF_permanova(FRFs, groups, phi, sample_time, B)
+[p_value, F_obs, R2, perm_F, p_disp] = ...
     FRF_permanova(FRFs, groups, phi, sample_time, B)
 \end{lstlisting}
 
@@ -452,6 +458,7 @@ Anyways as it can be useful to estimate somehow the likelihood of a sample, for 
     \item \texttt{F\_obs}: Observed pseudo-$F$ statistic for the true group assignments.
     \item \texttt{R2}: Effect size ($R^2 = SS_A / SS_T$), the proportion of variance explained by the grouping.
     \item \texttt{perm\_F}: $B \times 1$ vector of pseudo-$F$ statistics across all permutations.
+    \item \texttt{p\_disp}: \textit{(Optional 5th output; computed only when \texttt{nargout >= 5})} PERMDISP permutation $p$-value testing homogeneity of multivariate within-group dispersions (Euclidean distances to group centroids in standardized Supervector space). A small \texttt{p\_disp} ($< 0.05$) flags unequal spread across groups, helping separate true location (mean) shifts from variance inflation.
 \end{itemize}
 
 \textbf{Explanation:}
@@ -467,6 +474,43 @@ When the number of concatenated time features exceeds the sample count ($L > N$)
 D_{\text{sq}} = \max\!\big(0,\, \|s_i\|^2 + \|s_j\|^2 - 2 S S^\top\big),
 \]
 symmetrizes it, zeros the diagonal, and evaluates $SS_T = \frac{1}{2N}\sum D_{\text{sq}}$ and each permuted $SS_W = \sum_g \frac{1}{2 n_g}\sum_{i,j \in g} D_{\text{sq}}(i,j)$ in $O(N^2)$ time per permutation instead of $O(N \cdot L)$. This yields results mathematically identical to the centroid-based formulation (which is used automatically when $L \le N$ or $N > 2000$).
+
+\subsection{FRF\_SynthesisMatrix}
+\textbf{Purpose:} Precomputes the exact linear FRF-to-PIR synthesis matrix \texttt{W} for fast batch or streaming PIR reconstruction.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[W, t] = FRF_SynthesisMatrix(phi, sample_time)
+[W, t] = FRF_SynthesisMatrix(phi, sample_time, M)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{phi}: Vector of evaluated frequencies (in Hz), or a $1 \times M$ cell array for heterogeneous MIMO channels.
+    \item \texttt{sample\_time}: Time step $dt = 1/sf$ (scalar or $1 \times M$ vector).
+    \item \texttt{M}: \textit{(Optional)} Number of MIMO channels when \texttt{phi} is a shared numeric vector (default: 1).
+    \item \texttt{W}: Real synthesis matrix ($L_{\text{total}} \times 2\sum F_m$, block-diagonal across MIMO channels) such that \texttt{[real(FRFs), imag(FRFs)] * W.'} reproduces \texttt{FRF\_Supervector} to machine precision.
+    \item \texttt{t}: Generated time vector(s) matching \texttt{FRF\_Supervector}.
+\end{itemize}
+
+\subsection{FRF\_ScoreFromCache}
+\textbf{Purpose:} Evaluates new FRF or PIR test samples against baseline statistics already computed once by \texttt{FRF\_PredictionBand}, avoiding repeated bootstrapping.
+\begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
+[alpha_min, z_max, out_of_bounds, pir_test] = ...
+    FRF_ScoreFromCache(X, avg, sigma, band, chist, values, phi, sample_time, W)
+\end{lstlisting}
+
+\textbf{Parameters:}
+\begin{itemize}
+    \item \texttt{X}: One or more complex FRF test samples ($N_{\text{test}} \times F$, $N_{\text{test}} \times F \times M$, or $1 \times M$ cell array), or precomputed real PIR Supervectors ($N_{\text{test}} \times L$) when \texttt{phi} and \texttt{sample\_time} are omitted (6-argument call).
+    \item \texttt{avg}, \texttt{sigma}, \texttt{band}, \texttt{chist}, \texttt{values}: Baseline outputs cached from a single call to \texttt{FRF\_PredictionBand}.
+    \item \texttt{phi}, \texttt{sample\_time}, \texttt{W}: \textit{(Optional)} Frequency grid, time step, and precomputed matrix from \texttt{FRF\_SynthesisMatrix} for fast linear PIR synthesis.
+    \item \texttt{alpha\_min}: $N_{\text{test}} \times 1$ empirical abnormality level in $[0, 1]$ obtained via $O(\log K)$ linear interpolation on \texttt{(values, chist)}.
+    \item \texttt{z\_max}: $N_{\text{test}} \times 1$ peak studentized deviation $\max(|\text{pir} - \text{avg}| ./ \sigma_{\text{safe}})$.
+    \item \texttt{out\_of\_bounds}: $N_{\text{test}} \times L$ logical matrix marking time points outside \texttt{band}.
+    \item \texttt{pir\_test}: $N_{\text{test}} \times L$ reconstructed real PIR Supervector(s).
+\end{itemize}
+
+\textbf{Explanation:}
+In continuous industrial monitoring or large-cohort clinical screening, running \texttt{FRF\_\allowbreak MinimalPredictionBand} from scratch on every incoming observation repeats $B$ bootstrap resamples unnecessarily. \texttt{FRF\_\allowbreak ScoreFromCache} decouples one-time offline calibration (\texttt{FRF\_\allowbreak PredictionBand}) from fast sample evaluation, delivering consistent empirical $\alpha_{\min}$ scores and exact out-of-bounds flags orders of magnitude faster.
 
 \subsection{FRF\_Plotbands}
 \textbf{Purpose:} A visual utility to plot time-domain averages and confidence/prediction bands.
@@ -496,8 +540,9 @@ Table \ref{tab:scripts} provides an overview of these scripts.
 
 \begin{table}[ht!]
     \centering
-    \renewcommand{\arraystretch}{1.35}
-    \begin{tabular}{|>{\raggedright\arraybackslash}p{4.8cm}|>{\raggedright\arraybackslash}p{6.6cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
+    \small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{5.0cm}|>{\raggedright\arraybackslash}p{6.4cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
         \hline
         \textbf{Script Name} & \textbf{Purpose \& Workflow} & \textbf{Associated Literature} \\
         \hline
@@ -509,6 +554,9 @@ Table \ref{tab:scripts} provides an overview of these scripts.
         \hline
         \texttt{SCRIPT\_MinBandExample.m} & Evaluates a left-out test sample against a baseline dataset, computing the minimal encompassing prediction band and empirical probability estimates (\texttt{FRF\_\allowbreak pdf}).
 & \cite{10.1007/978-3-031-97950-7_16} \\
+        \hline
+        \texttt{SCRIPT\_CachedMonitoring\_\allowbreak and\_PERMDISP.m} & Benchmarks \texttt{FRF\_\allowbreak SynthesisMatrix}, cached $O(\log K)$ batch scoring (\texttt{FRF\_\allowbreak ScoreFromCache}), PERMANOVA with optional PERMDISP (\texttt{p\_disp}), and DC guardrail warnings.
+& \cite{Lippi2025, MIMO2026} \\
         \hline
     \end{tabular}
     \caption{Overview of the example scripts provided in the library, mapping their workflows to the corresponding published databases and methodologies.}
@@ -540,6 +588,14 @@ Crucially, it then combines all 45 subjects into a single $45 \times 11 \times 2
 Instead of comparing groups, this script addresses the scenario of evaluating a single held-out measurement.
 It loads \texttt{SET1.mat}, holds out subject \texttt{leout = 20} as the test sample \texttt{X} against the remaining baseline subjects \texttt{SET} \cite{10.1007/978-3-031-97950-7_16}.
 Using \texttt{FRF\_\allowbreak MinimalPredictionBand} ($B=1000$), it finds the tightest boundary constant \texttt{Cp} and exact empirical \texttt{alpha} that just encompass \texttt{X}, plots both the bootstrap CDF histogram and the time-domain minimal band alongside \texttt{X} and the baseline PIRs, and finally computes \texttt{FRF\_\allowbreak pdf} to report empirical CDF/PDF likelihood estimates.
+
+\subsection{SCRIPT\_CachedMonitoring\_and\_PERMDISP.m}
+\textbf{Purpose:} Benchmarking exact linear PIR synthesis, cached $O(\log K)$ stream/batch scoring, optional PERMDISP dispersion testing, and non-fatal DC guardrails. \\
+\textbf{Key Functions Demonstrated:} \texttt{FRF\_\allowbreak SynthesisMatrix}, \texttt{FRF\_\allowbreak ScoreFromCache}, \texttt{FRF\_\allowbreak PredictionBand}, \texttt{FRF\_\allowbreak permanova} (with 5th output \texttt{p\_disp}).
+
+\textbf{Explanation:}
+This script demonstrates the four v1.2.0 additions without external toolboxes. First, it verifies that \texttt{FRF\_\allowbreak SynthesisMatrix} reproduces \texttt{FRF\_\allowbreak Supervector} to machine precision ($<10^{-12}$) across SISO, 3D MIMO, and heterogeneous cell-array MIMO configurations while accelerating batch transformation. Second, it calibrates a MIMO prediction band once via \texttt{FRF\_\allowbreak PredictionBand} and scores 50 incoming test samples (25 nominal, 25 shifted) using \texttt{FRF\_\allowbreak ScoreFromCache}, matching \texttt{FRF\_\allowbreak MinimalPredictionBand} while eliminating repeated bootstrapping. Third, it contrasts two 3-group MIMO scenarios using \texttt{FRF\_\allowbreak permanova} with its optional 5th output \texttt{p\_disp}, distinguishing a pure mean shift (\texttt{p < 0.05}, \texttt{p\_disp > 0.05}) from unequal within-group variance (\texttt{p\_disp < 0.05}). Finally, it verifies single-emission non-fatal DC guardrail warnings.
+
 \subsection{Industrial Process Control \& MIMO Anomaly Detection}
 While much of the inspiration for this library stems from clinical neurology and posture control \cite{10.3389/fnsys.2025.1466809}, the multi-dimensional nature of the \texttt{FRF\_Supervector} makes it perfectly suited for industrial engineering and process control \cite{MIMO2026}. 
 
@@ -553,14 +609,23 @@ In clinical and formal academic settings, it is standard practice to set $\alpha
 % across 4 channels (e.g., 2 inputs x 2 outputs flattened to M=4)
 % mock_MIMO_data dimensions: [20 x 500 x 4]
 
-% Calculate a multidimensional prediction band for the entire system
+% 1. Calibrate a multidimensional prediction band ONCE (offline)
 alpha = 0.90; % 90% confidence for early warning
 B = 1000;
-[avg, sigma, band] = FRF_PredictionBand(mock_MIMO_data, phi, sample_time, alpha, B);
+[avg, sigma, band, Cp, chist, values] = ...
+    FRF_PredictionBand(mock_MIMO_data, phi, sample_time, alpha, B);
+
+% 2. Precompute the exact linear PIR synthesis matrix W (optional speedup)
+[W, time] = FRF_SynthesisMatrix(phi, sample_time, 4);
+
+% 3. Score incoming MIMO test runs rapidly without re-bootstrapping
+[alpha_min, z_max, out_of_bounds, pir_test] = ...
+    FRF_ScoreFromCache(new_MIMO_run, avg, sigma, band, ...
+                       chist, values, phi, sample_time, W);
 \end{lstlisting}
 
 \textbf{Extracting Out-of-Bounds Points:}
-Once you have established your statistical bands, you can dynamically find and highlight specific violations in a new test sample (\texttt{pir\_test}). Because MATLAB requires identical matrix dimensions for logical operations, ensure both your test signal and your boundaries are formatted as column vectors:
+\texttt{FRF\_\allowbreak ScoreFromCache} directly returns the logical violation mask \texttt{out\_of\_bounds} alongside the empirical abnormality score \texttt{alpha\_min}. Alternatively, if you compute \texttt{pir\_test} manually, you can extract boundary violations directly via standardized row indexing (\texttt{band(1,:)} = lower, \texttt{band(2,:)} = upper):
 
 \begin{lstlisting}[language=Matlab, backgroundcolor=\color{gray!10}, basicstyle=\ttfamily\small]
 % 1. Extract the upper and lower boundaries (utilizing the standardized row order)
@@ -579,6 +644,15 @@ plot(time(out_of_bounds), pir_test(out_of_bounds), 'r*', 'MarkerSize', 8);
 \end{lstlisting}
 
 \section{Revision History}
+
+\subsection*{Version 1.2.0 (December 24, 2026)}
+\begin{itemize}
+    \item \textbf{Linear PIR Synthesis (\texttt{FRF\_SynthesisMatrix}):} Added precomputed real synthesis matrix construction for SISO, 3D MIMO, and cell-array MIMO grids, matching \texttt{FRF\_Supervector} to machine precision for high-throughput batch and streaming workflows.
+    \item \textbf{Cached $O(\log K)$ Scoring (\texttt{FRF\_ScoreFromCache}):} Added single-sample and batched anomaly scoring against baseline outputs cached from \texttt{FRF\_PredictionBand}, avoiding repeated bootstrap resampling per incoming observation.
+    \item \textbf{Optional PERMDISP Check in \texttt{FRF\_permanova}:} Added optional 5th output \texttt{p\_disp} (computed only when \texttt{nargout >= 5}) testing homogeneity of within-group multivariate dispersions without affecting existing callers.
+    \item \textbf{Non-Fatal Guardrail Warnings:} Added suppressible warnings for 0 Hz DC components (\texttt{FRF\_\allowbreak pseudoimpulse:\allowbreak ZeroFrequencyDC}) and oversized time vectors (\texttt{FRF\_\allowbreak pseudoimpulse:\allowbreak LargeTimeVector}), deduplicated per channel inside \texttt{FRF\_\allowbreak Supervector}.
+    \item \textbf{Showcase Script:} Added \texttt{SCRIPT\_\allowbreak CachedMonitoring\_\allowbreak and\_\allowbreak PERMDISP.m} demonstrating and benchmarking all v1.2.0 features.
+\end{itemize}
 
 \subsection*{Version 1.1.0 (December 4, 2026)}
 \begin{itemize}

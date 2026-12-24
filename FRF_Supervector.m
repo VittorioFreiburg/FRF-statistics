@@ -64,9 +64,16 @@ for m = 1:M
     PIR_m = zeros(N, T_m);
     PIR_m(1, :) = x1.';
 
-    for i = 2:N
-        [x, ~] = FRF_pseudoimpulse(FRF_m(i, :), phi_cell{m}, sf_m);
-        PIR_m(i, :) = x.';
+    if N > 1
+        % Avoid repeating identical guardrail warnings across samples of the same channel
+        st_dc  = warning('off', 'FRF_pseudoimpulse:ZeroFrequencyDC');
+        st_len = warning('off', 'FRF_pseudoimpulse:LargeTimeVector');
+        cleanup_warn = onCleanup(@() restore_warn_states(st_dc, st_len));
+        for i = 2:N
+            [x, ~] = FRF_pseudoimpulse(FRF_m(i, :), phi_cell{m}, sf_m);
+            PIR_m(i, :) = x.';
+        end
+        clear cleanup_warn;
     end
 
     % Just store the raw physical PIRs!
@@ -82,4 +89,9 @@ else
     % Force all individual time vectors in the cell array to be columns
     t = cellfun(@(v) v(:), t_cell, 'UniformOutput', false);
 end
+end
+
+function restore_warn_states(st_dc, st_len)
+    warning(st_dc);
+    warning(st_len);
 end

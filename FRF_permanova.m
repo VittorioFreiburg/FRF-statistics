@@ -1,7 +1,8 @@
-function [p_value, F_obs, R2, perm_F] = FRF_permanova(FRFs, groups, phi, sample_time, B)
+function [p_value, F_obs, R2, perm_F, p_disp] = FRF_permanova(FRFs, groups, phi, sample_time, B)
 % FRF_PERMANOVA Performs Permutational Multivariate Analysis of Variance on FRFs.
 %
 %   [p_value, F_obs, R2, perm_F] = FRF_permanova(FRFs, groups, phi, sample_time, B)
+%   [p_value, F_obs, R2, perm_F, p_disp] = FRF_permanova(FRFs, groups, phi, sample_time, B)
 %   tests whether the variance between multiple groups of FRFs significantly 
 %   exceeds the variance within the groups. It operates on the time-domain 
 %   Supervectors and automatically applies Z-Score Standardization to ensure 
@@ -23,6 +24,11 @@ function [p_value, F_obs, R2, perm_F] = FRF_permanova(FRFs, groups, phi, sample_
 %                     explained by the grouping.
 %       perm_F      : The vector of pseudo-F statistics generated across all 
 %                     B permutations (useful for plotting the null distribution).
+%       p_disp      : (Optional) PERMDISP p-value testing homogeneity of
+%                     multivariate dispersions (distances to group centroids).
+%                     Only computed when requested (nargout >= 5). A small
+%                     p_disp (< 0.05) indicates unequal within-group spread,
+%                     helping distinguish location shifts from variance inflation.
 
     % 1. Get the raw stacked PIR Supervectors
     [S_raw, ~] = FRF_Supervector(FRFs, phi, sample_time);
@@ -95,4 +101,46 @@ function [p_value, F_obs, R2, perm_F] = FRF_permanova(FRFs, groups, phi, sample_
     end
     
     p_value = sum(perm_F >= F_obs) / B;
+
+    % 8. Optional PERMDISP (Homogeneity of Multivariate Dispersions)
+    %    Only computed when caller requests the 5th output (zero overhead otherwise).
+    if nargout >= 5
+        z_dist = zeros(N, 1);
+        for g = 1:G
+            idx = (G_idx == g);
+            grp_S = S(idx, :);
+            c_g = mean(grp_S, 1);
+            z_dist(idx) = sqrt(sum((grp_S - c_g) .^ 2, 2));
+        end
+
+        z_grand = mean(z_dist);
+        ss_t_d  = sum((z_dist - z_grand) .^ 2);
+
+        F_disp_obs = calc_disp_F(z_dist, G_idx, G, df_A, df_W, ss_t_d);
+        perm_F_disp = zeros(B, 1);
+        for b = 1:B
+            perm_F_disp(b) = calc_disp_F(z_dist, G_idx(randperm(N)), G, df_A, df_W, ss_t_d);
+        end
+        p_disp = sum(perm_F_disp >= F_disp_obs) / B;
+    end
+end
+
+function F_d = calc_disp_F(z_dist, labels, G, df_A, df_W, ss_t_d)
+    ss_w_d = 0;
+    for g = 1:G
+        zg = z_dist(labels == g);
+        if ~isempty(zg)
+            ss_w_d = ss_w_d + sum((zg - mean(zg)) .^ 2);
+        end
+    end
+    ss_a_d = max(0, ss_t_d - ss_w_d);
+    if ss_w_d == 0
+        if ss_a_d == 0
+            F_d = 0;
+        else
+            F_d = Inf;
+        end
+    else
+        F_d = (ss_a_d / df_A) / (ss_w_d / df_W);
+    end
 end

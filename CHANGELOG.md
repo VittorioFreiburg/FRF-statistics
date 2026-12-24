@@ -4,6 +4,17 @@ All notable changes to the **FRF Statistics** MATLAB library will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to Semantic Versioning.
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- **Linear PIR Synthesis Matrix (`FRF_SynthesisMatrix.m`):** Precomputes the exact real transformation matrix `W` (supporting SISO, 3D MIMO, and heterogeneous cell-array MIMO configurations) so repeated FRF-to-PIR conversions reduce to a single matrix-vector or matrix-matrix product matching `FRF_Supervector` to machine precision.
+- **Cached $O(\log K)$ Sample Scoring (`FRF_ScoreFromCache.m`):** Scores single or batched FRF/PIR test observations (`alpha_min`, `z_max`, `out_of_bounds`, `pir_test`) directly against baseline statistics (`avg`, `sigma`, `band`, `chist`, `values`) already computed once by `FRF_PredictionBand`, eliminating repeated $O(B)$ bootstrapping during high-throughput screening or industrial process monitoring.
+- **Optional PERMDISP Output in `FRF_permanova.m`:** Added an optional 5th output `p_disp` (computed only when `nargout >= 5`, with zero overhead or behavior change for existing 1–4 output callers) testing homogeneity of multivariate within-group dispersions (distances to group centroids) to distinguish mean shifts from variance heterogeneity.
+- **Non-Fatal Guardrail Warnings:** Added suppressible non-fatal warnings in `FRF_pseudoimpulse.m` when `0 Hz` (DC) is included (`FRF_pseudoimpulse:ZeroFrequencyDC`) or when non-commensurate floating-point frequencies produce an unusually long time vector (`FRF_pseudoimpulse:LargeTimeVector`, `length(t) > 1e5`), with per-channel deduplication in `FRF_Supervector.m`.
+- **Demonstration Script (`SCRIPT_CachedMonitoring_and_PERMDISP.m`):** Added a standalone showcase and benchmark script illustrating all `v1.2.0` features without external toolboxes.
+
+---
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

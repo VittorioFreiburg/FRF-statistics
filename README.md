@@ -21,9 +21,9 @@ This library solves that problem by transforming complex frequency-domain data i
 ## Key Features
 * **Confidence & Prediction Bands:** Compute statistically rigorous boundaries for expected average behavior and individual future measurements.
 * **Unpaired Group Comparisons:** Test for significant differences between independent groups of FRFs.
-* **MIMO System Analysis:** Concatenate Multi-Input Multi-Output arrays into combined "Supervectors".
-* **PERMANOVA Testing:** Perform Permutational Multivariate Analysis of Variance on complex FRF datasets.
-* **Sample Evaluation:** Calculate exact empirical probabilities (PDF/CDF) and minimal encompassing prediction bands for individual test samples against a historical baseline.
+* **MIMO System Analysis & Fast Linear Synthesis:** Concatenate Multi-Input Multi-Output arrays into combined "Supervectors", with optional precomputed synthesis matrices (`FRF_SynthesisMatrix`) for high-throughput batch or streaming workloads.
+* **PERMANOVA & PERMDISP Testing:** Perform Permutational Multivariate Analysis of Variance (`FRF_permanova`) with optional homogeneity-of-dispersion testing (`p_disp`) to distinguish mean shifts from unequal within-group spread.
+* **Sample Evaluation & Cached Monitoring:** Calculate exact empirical probabilities (`FRF_pdf`), minimal encompassing prediction bands (`FRF_MinimalPredictionBand`), or $O(\log K)$ single-sample/batch abnormality scores against a pre-calibrated prediction band (`FRF_ScoreFromCache`) without repeated bootstrapping.
 
 ## Installation
 This library relies entirely on standard MATLAB functions and requires no external toolboxes. To install:
@@ -63,11 +63,12 @@ ylabel('Amplitude');
 ```
 
 ## Example Scripts
-To help you get started with real analysis pipelines, this repository includes three detailed example scripts:
+To help you get started with real analysis pipelines, this repository includes four detailed example scripts:
 
 - `SCRIPT_Example.m`: Demonstrates frequency-domain Bode visualization, bootstrap prediction band computation (`FRF_PredictionBand`) on `SET1.mat`, and time-domain evaluation of test samples (`FRF_All.mat`).
 - `SCRIPT_Example_MIMO.m`: Expands the workflow to multidimensional MIMO arrays, pairwise unpaired group comparisons (`FRF_ConfidenceBandDifference`), and global PERMANOVA (`FRF_permanova`).
 - `SCRIPT_MinBandExample.m`: Focuses on evaluating a single test sample against a baseline, calculating minimal encompassing prediction bands (`FRF_MinimalPredictionBand`) and exact empirical probabilities (`FRF_pdf`).
+- `SCRIPT_CachedMonitoring_and_PERMDISP.m`: Demonstrates exact linear PIR synthesis (`FRF_SynthesisMatrix`), cached $O(\log K)$ stream/batch anomaly scoring (`FRF_ScoreFromCache`), PERMANOVA with optional PERMDISP (`p_disp`), and non-fatal DC guardrail warnings.
 
 ## Documentation
 A comprehensive Reference Manual ([`Manual.pdf`](Manual.pdf)) and its LaTeX source files ([`docs/Manual.tex`](docs/Manual.tex), [`docs/references.bib`](docs/references.bib)) are included in this repository. It provides a didactic, step-by-step explanation of every function, its parameters, and the underlying statistical theory.
